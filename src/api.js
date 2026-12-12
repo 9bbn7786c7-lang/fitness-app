@@ -44,9 +44,9 @@ export async function updateProfile(p) {
   return toProfile(must(await sb.from('profiles').update({ username: p.handle, name: p.name, goal: p.goal, bio: p.bio }).eq('id', me).select().single()));
 }
 export async function searchProfiles(q) {
-  q = q.replace(/[%_,()]/g, '');
+  q = q.replace(/[%_,()"\\]/g, '').trim();
   if (q.length < 2) return [];
-  return must(await sb.from('profiles').select('*').or(`username.ilike.%${q}%,name.ilike.%${q}%`).neq('id', me).limit(20)).map(toProfile);
+  return must(await sb.from('profiles').select('*').or(`username.ilike."%${q}%",name.ilike."%${q}%"`).neq('id', me).limit(20)).map(toProfile);
 }
 
 /* ---------- private data ---------- */
