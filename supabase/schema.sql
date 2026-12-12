@@ -90,5 +90,12 @@ create policy "Eigen stats aanmaken" on public.stats
 create policy "Eigen stats wijzigen" on public.stats
   for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
+-- ---------- toegang voor de app ----------
+-- Nieuwere Supabase-projecten geven nieuwe tabellen niet automatisch vrij.
+-- Row Level Security hierboven bepaalt nog altijd wie welke rijen ziet.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.profiles, public.items, public.follows, public.stats to authenticated;
+grant execute on function public.are_friends(uuid, uuid) to authenticated;
+
 -- Live meldingen bij nieuwe vriendschapsverzoeken
 alter publication supabase_realtime add table public.follows;
