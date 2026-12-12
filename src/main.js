@@ -54,7 +54,11 @@ slpd|Straight-arm pulldown|Rug|Kabel|tr|wr|Armen gestrekt, duw de kabel naar je 
 facepull|Face pull|Schouders|Kabel|row|wr|Touw naar je gezicht, ellebogen hoog, duimen naar achteren.
 hyper|Back extension|Rug|Lichaamsgewicht|hg|r|Buig vanuit je heupen en kom tot een rechte lijn.
 goodm|Good morning|Hamstrings|Barbell|hg|wr|Stang op je rug, heupen naar achteren, rug recht.
-invrow|Inverted row|Rug|Lichaamsgewicht|row|r|Lichaam recht onder een stang, trek je borst omhoog.
+invrow|Inverted row|Rug|Lichaamsgewicht|row|r|Onder een stevige tafel of lage stang: lichaam recht, trek je borst omhoog.
+towelrow|Handdoek-roeien aan een deur|Rug|Lichaamsgewicht|row|r|Handdoek rond beide deurklinken van een gesloten deur, leun achterover en trek jezelf naar de deur.
+superman|Superman|Rug|Lichaamsgewicht|cr|r|Op je buik, til armen en benen tegelijk op en hou 2 tellen vast.
+bandrow|Band row|Rug|Band|row|r|Band rond een paal of je voeten, trek je ellebogen naar achteren.
+bandpull|Band pull-apart|Schouders|Band|fl|r|Armen gestrekt voor je, trek de band uit elkaar tot aan je borst.
 shrug|Barbell shrug|Rug|Barbell|sh|wr|Schouders recht omhoog, niet rollen.
 dshrug|Dumbbell shrug|Rug|Dumbbell|sh|wr|Hou 1 tel vast bovenaan.
 meadow|Meadows row|Rug|Barbell|row|wr|Landmine-stang, één arm, voeten in spreidstand.
@@ -73,6 +77,7 @@ rpdeck|Reverse pec deck|Schouders|Machine|fl|wr|Achterkant schouder: armen naar 
 uprow|Upright row|Schouders|Barbell|sh|wr|Trek tot borsthoogte, ellebogen hoger dan je handen.
 lmpress|Landmine shoulder press|Schouders|Barbell|oh|wr|Schoudervriendelijke drukbeweging.
 hspu|Handstand push-up|Schouders|Lichaamsgewicht|oh|r|Tegen een muur, hoofd gecontroleerd naar de grond.
+pikepush|Pike push-up|Schouders|Lichaamsgewicht|pp|r|Billen hoog in een omgekeerde V, laat je hoofd naar de grond zakken.
 bcurl|Barbell curl|Biceps|Barbell|cu|wr|Ellebogen tegen je zij, niet zwaaien.
 ezcurl|EZ-bar curl|Biceps|EZ-bar|cu|wr|De gebogen stang is vriendelijker voor je polsen.
 dcurl|Dumbbell curl|Biceps|Dumbbell|cu|wr|Draai je pols naar buiten bovenaan.
@@ -83,6 +88,7 @@ ccurl|Cable curl|Biceps|Kabel|cu|wr|Constante spanning door de kabel.
 conc|Concentration curl|Biceps|Dumbbell|cu|wr|Elleboog tegen de binnenkant van je dij.
 spider|Spider curl|Biceps|Dumbbell|cu|wr|Borst op een schuine bank, armen hangen recht naar beneden.
 mcurl|Bicep curl (machine)|Biceps|Machine|cu|wr|Gecontroleerd, volle range.
+bandcurl|Band curl|Biceps|Band|cu|r|Sta op de band en curl zoals met een dumbbell.
 rcurl|Reverse curl|Onderarmen|Barbell|cu|wr|Bovenhandse greep: traint je onderarmen.
 pushd|Triceps pushdown|Triceps|Kabel|tr|wr|Ellebogen vast tegen je zij, duw volledig uit.
 rpushd|Rope pushdown|Triceps|Kabel|tr|wr|Trek het touw onderaan uit elkaar.
@@ -101,6 +107,8 @@ gsquat|Goblet squat|Benen|Dumbbell|sq|wr|Dumbbell tegen je borst: de ideale squa
 hsquat|Hack squat|Benen|Machine|sq|wr|Rug tegen het kussen, diep zakken.
 ssquat|Smith machine squat|Benen|Smith|sq|wr|Voeten iets voor de stang.
 bwsquat|Bodyweight squat|Benen|Lichaamsgewicht|sq|r|Armen vooruit voor balans.
+jsquat|Jump squat|Benen|Lichaamsgewicht|jump|r|Squat en spring explosief omhoog, land zacht.
+bwlunge|Lunge zonder gewicht|Benen|Lichaamsgewicht|lu|r|Grote stap, achterste knie bijna tot de grond, wissel van been.
 lpress|Leg press|Benen|Machine|lp|wr|Onderrug tegen het kussen, knieën niet op slot.
 lext|Leg extension|Benen|Machine|le|wr|1 tel bovenaan vasthouden.
 lunge|Lunge|Benen|Dumbbell|lu|wr|Grote stap, achterste knie bijna tot de grond.
@@ -126,6 +134,7 @@ srdl|Single-leg RDL|Hamstrings|Dumbbell|hg|wr|Op één been, heupen recht houden
 ghr|Glute-ham raise|Hamstrings|Machine|lc|r|Knieën op het kussen, kom op met je hamstrings.
 hthrust|Hip thrust|Bilspieren|Barbell|ht|wr|Bovenrug op de bank, knijp je billen bovenaan.
 bridge|Glute bridge|Bilspieren|Lichaamsgewicht|ht|r|Op de grond, duw je heupen omhoog.
+slbridge|Single-leg glute bridge|Bilspieren|Lichaamsgewicht|ht|r|Eén been gestrekt in de lucht, duw op met het andere.
 mht|Hip thrust (machine)|Bilspieren|Machine|ht|wr|Kin licht naar je borst.
 ckick|Cable kickback|Bilspieren|Kabel|lc|wr|Been naar achteren, rug niet hol.
 abduct|Hip abduction|Bilspieren|Machine|le|wr|Knieën naar buiten duwen.
@@ -185,6 +194,34 @@ swim|Zwemmen|Cardio|Geen|run|d|Rustig ademen, lang uitglijden.`.split('\n').map(
 const MUSC=['Borst','Rug','Schouders','Biceps','Triceps','Benen','Hamstrings','Bilspieren','Kuiten','Core','Onderarmen','Full body','Cardio'];
 const EQ=['Barbell','Dumbbell','Machine','Kabel','Lichaamsgewicht','Kettlebell','Smith','EZ-bar','Band','Cardio-toestel','Overig','Geen'];
 const KINDS={wr:'Gewicht × reps',r:'Reps (+ extra gewicht)',t:'Tijd',d:'Afstand + tijd'};
+
+/* ---------- materiaal ---------- */
+const EQUIP=[['gym','Fitnesszaal','toestellen, kabels: alles'],['dumbbell','Dumbbells',''],['barbell','Lange halter + rek',''],['bench','Fitnessbank',''],['ezbar','EZ-stang',''],['kettlebell','Kettlebell',''],['band','Weerstandsbanden',''],['pullupbar','Optrekstang',''],['dipbars','Dipstation of brug',''],['cardio','Cardiotoestel','loopband, fiets, roeier']];
+const EQL=Object.fromEntries(EQUIP.map(x=>[x[0],x[1]]));
+const NEED_EQ={Barbell:['barbell'],Dumbbell:['dumbbell'],'EZ-bar':['ezbar|barbell'],Kettlebell:['kettlebell'],Band:['band'],Machine:['gym'],Kabel:['gym'],Smith:['gym'],Overig:['gym'],'Cardio-toestel':['cardio']};
+const NEED_ID={};
+for(const k of ['pullup','chinup','hlr','hkr','dhang'])NEED_ID[k]=['pullupbar'];
+for(const k of ['dips','tdips'])NEED_ID[k]=['dipbars'];
+for(const k of ['bench','ibench','dbench','cgbench','jmpress','dbp','idbp','dfly','pullover','skull','incurl','spider','csrow','sealrow','precurl','dragon'])NEED_ID[k]=['bench'];
+NEED_ID.hyper=['gym'];
+const needs=e=>e.custom?[]:[...(NEED_EQ[e.e]||[]),...(NEED_ID[e.id]||[])];
+const availWith=(e,set)=>!set||set.has('gym')||needs(e).every(r=>r.split('|').some(k=>set.has(k)));
+const myEq=()=>{const q=settings().equip;return Array.isArray(q)?new Set(q):null};
+const avail=e=>availWith(e,myEq());
+const needLabels=e=>needs(e).map(r=>r.split('|').map(k=>EQL[k]||k).join(' of '));
+const filtering=()=>{const q=myEq();return !!q&&!q.has('gym')};
+function equipForm(){
+ const s=st.eq,gym=s.has('gym'),n=EXR.filter(e=>availWith(e,s)).length;
+ const opt=([k,l,d])=>{const on=gym||s.has(k);return `<button class="li" style="border:1px solid ${on?'var(--blue)':'var(--line)'};border-radius:12px;padding:10px 12px;background:${on?'color-mix(in srgb,var(--blue) 12%,transparent)':'var(--card)'}" data-a="eqtog" data-k="${k}" aria-pressed="${on}" ${gym?'disabled':''}><span class="t"><b>${esc(l)}</b>${d?`<span class="xs mut">${esc(d)}</span>`:''}</span><span class="badge" style="min-width:26px;justify-content:center;${on?'background:var(--blue);color:#fff':'background:var(--soft)'}">${on?'✓':''}</span></button>`};
+ return `<div id="eqbox"><div class="grid2" style="margin:12px 0"><button class="btn ${gym?'p':''}" data-a="eqpreset" data-p="gym" aria-pressed="${gym}">Ik train in een fitnesszaal</button><button class="btn ${!s.size?'p':''}" data-a="eqpreset" data-p="none" aria-pressed="${!s.size}">Geen materiaal</button></div>
+ <p class="sm mut" style="margin:8px 0">${gym?'Alles is beschikbaar. Tik nog eens op "fitnesszaal" om zelf te kiezen.':'Of duid aan wat je thuis hebt:'}</p>
+ <div style="display:grid;gap:8px">${EQUIP.filter(x=>x[0]!=='gym').map(opt).join('')}</div>
+ <p style="margin:14px 0 0"><b>${n}</b> van ${EXR.length} oefeningen beschikbaar</p></div>`;
+}
+function eqSummary(){const q=myEq();if(!q)return 'Nog niet ingesteld: alle oefeningen zichtbaar.';if(q.has('gym'))return 'Fitnesszaal: alle oefeningen.';if(!q.size)return 'Geen materiaal: oefeningen met je eigen lichaamsgewicht.';return [...q].map(k=>EQL[k]||k).join(', ')+'.'}
+function vEquipSetup(){
+ return `<div class="wrap" style="padding-top:calc(24px + env(safe-area-inset-top))"><h1>Welk materiaal heb je?</h1><p class="mut" style="margin:8px 0 0">Dan tonen we alleen oefeningen en schema's die je echt kan doen. Je kan dit altijd aanpassen in je profiel.</p>${equipForm()}<button class="btn p full" style="margin-top:18px" data-a="eqsave">Verder</button></div>`;
+}
 
 /* ---------- movement patterns: instructions ---------- */
 const PI={
@@ -414,6 +451,7 @@ function render(){
  if(st.mode==='auth'||st.recovering){$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vAuth();animate();return}
  if(st.mode==='cloud'&&(!st.ok.priv||!st.ok.prof)){main.innerHTML=`<div class="wrap" style="padding-top:38vh;text-align:center"><h1>Fit Journey</h1><p class="mut">Je gegevens worden geladen…</p></div>`;return}
  if(st.mode==='cloud'&&!myProfile()){$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vOnboard();animate();return}
+ if(st.mode==='cloud'&&settings().equip===undefined){if(!st.eq)st.eq=new Set();$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vEquipSetup();return}
  const pg=st.stack[st.stack.length-1];
  main.innerHTML=pg?vPage(pg):({home:vHome,hist:vHist,lib:vLib,friends:vFriends,me:vMe}[st.view])();
  const nav=$('#nav');nav.hidden=!!(pg&&(pg.type==='workout'||pg.type==='pick'));
@@ -473,8 +511,11 @@ function vOnboard(){
 
 /* ---------- home ---------- */
 const TEMPL=[
- {name:'Full body A (beginner)',ex:[['squat',3,8],['bench',3,8],['brow',3,8],['ohp',2,10],['plank',3,0]]},
- {name:'Full body B (beginner)',ex:[['dead',3,5],['idbp',3,10],['latpd',3,10],['lunge',3,10],['pushd',3,12]]},
+ {name:'Full body thuis A',d:'Zonder materiaal · 3× per week, wissel af met B',ex:[['bwsquat',3,15],['pushup',3,10],['towelrow',3,12],['bwlunge',3,10],['slbridge',3,12],['plank',3,0]]},
+ {name:'Full body thuis B',d:'Zonder materiaal · 3× per week, wissel af met A',ex:[['jsquat',3,10],['pikepush',3,8],['invrow',3,10],['bdips',3,10],['superman',3,12],['mclimb',3,0]]},
+ {name:'Start thuis (beginner)',d:'Zonder materiaal · rustig beginnen, 2–3× per week',ex:[['bwsquat',2,12],['ipush',2,10],['bridge',2,15],['superman',2,10],['plank',2,0]]},
+ {name:'Full body A (beginner)',d:'Fitnesszaal · wissel af met B',ex:[['squat',3,8],['bench',3,8],['brow',3,8],['ohp',2,10],['plank',3,0]]},
+ {name:'Full body B (beginner)',d:'Fitnesszaal · wissel af met A',ex:[['dead',3,5],['idbp',3,10],['latpd',3,10],['lunge',3,10],['pushd',3,12]]},
  {name:'Push',ex:[['bench',4,6],['idbp',3,10],['ohp',3,8],['latr',3,15],['pushd',3,12]]},
  {name:'Pull',ex:[['dead',3,5],['pullup',3,8],['crow',3,10],['facepull',3,15],['dcurl',3,12]]},
  {name:'Legs',ex:[['squat',4,6],['rdl',3,8],['lpress',3,12],['lcurl',3,12],['scalf',4,15]]}];
@@ -483,6 +524,9 @@ function wCard(w){
  const names=w.ex.slice(0,4).map(x=>`${x.sets.length}× ${esc(ex(x.id).n)}`).join('<br>');
  return `<button class="card" style="display:block;width:100%;text-align:start;color:inherit" data-a="wopen" data-id="${esc(w.id)}"><div class="row" style="align-items:flex-start"><div><h3>${esc(w.name||'Training')}</h3><span class="sm mut">${fmtD(w.start)} · ${dur((w.end-w.start)/1000)} · ${volfmt(wVol(w))} ${U()}</span></div>${(w.prs||[]).length?`<span class="badge" style="flex:none">${ic('trophy','style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2"')} ${w.prs.length} PR</span>`:''}</div><p class="sm" style="margin:8px 0 0">${names}${w.ex.length>4?`<br><span class="mut">+${w.ex.length-4} meer</span>`:''}</p></button>`;
 }
+const tplOK=t=>t.ex.every(e=>avail(ex(e[0])));
+const tplRow=(t,i)=>`<div class="li"><div class="t"><b>${esc(t.name)}</b>${t.d?`<span class="xs" style="display:block;color:var(--blue);font-weight:600">${esc(t.d)}</span>`:''}<span class="xs mut">${t.ex.map(e=>esc(ex(e[0]).n)).join(' · ')}</span></div><button class="btn sm" data-a="tadd" data-i="${i}">Toevoegen</button></div>`;
+const tplList=()=>TEMPL.map((t,i)=>tplOK(t)?tplRow(t,i):'').join('');
 function vHome(){
  const p=myProfile(),ws=doneW(),sk=streak(ws),wk=weekStart(Date.now()),thisW=ws.filter(w=>w.start>=wk);
  const h=new Date().getHours(),gr=h<6?'Goeienacht':h<12?'Goeiemorgen':h<18?'Goeiemiddag':'Goeienavond';
@@ -493,8 +537,8 @@ function vHome(){
  <svg class="fig" data-anim="${['sq','hg','bp','oh','pu'][new Date().getDay()%5]}" viewBox="0 -14 200 204"></svg></section>
  <div class="wrap">${installCard()}<div class="tiles" style="margin-top:14px"><div class="tile"><b>${thisW.length}</b><span>trainingen deze week</span></div><div class="tile"><b>${volfmt(thisW.reduce((a,w)=>a+wVol(w),0))}</b><span>${U()} volume deze week</span></div><div class="tile"><b>${ws.length}</b><span>trainingen totaal</span></div></div>
  <div class="sec"><h2>Mijn schema's</h2><button class="btn sm" data-a="newroutine">${ic('plus')} Nieuw</button></div>
- ${rs.length?rs.map(r=>`<div class="card" style="display:flex;gap:12px;align-items:center"><button style="flex:1;background:none;border:0;padding:0;text-align:start" data-a="redit" data-id="${esc(r.id)}"><h3>${esc(r.name)}</h3><span class="sm mut">${r.ex.map(e=>esc(ex(e.id).n)).slice(0,4).join(' · ')}${r.ex.length>4?' …':''}</span></button><button class="btn p sm" data-a="rstart" data-id="${esc(r.id)}">Start</button></div>`).join(''):`<div class="card"><p style="margin:0 0 10px">Nog geen schema's. Begin met een voorbeeld:</p>${TEMPL.map((t,i)=>`<div class="li"><div class="t"><b>${esc(t.name)}</b><span class="xs mut">${t.ex.map(e=>esc(ex(e[0]).n)).join(' · ')}</span></div><button class="btn sm" data-a="tadd" data-i="${i}">Toevoegen</button></div>`).join('')}</div>`}
- ${rs.length?`<details class="card"><summary style="font-weight:600;cursor:pointer">Voorbeeldschema's</summary>${TEMPL.map((t,i)=>`<div class="li"><div class="t"><b>${esc(t.name)}</b><span class="xs mut">${t.ex.map(e=>esc(ex(e[0]).n)).join(' · ')}</span></div><button class="btn sm" data-a="tadd" data-i="${i}">Toevoegen</button></div>`).join('')}</details>`:''}
+ ${rs.length?rs.map(r=>`<div class="card" style="display:flex;gap:12px;align-items:center"><button style="flex:1;background:none;border:0;padding:0;text-align:start" data-a="redit" data-id="${esc(r.id)}"><h3>${esc(r.name)}</h3><span class="sm mut">${r.ex.map(e=>esc(ex(e.id).n)).slice(0,4).join(' · ')}${r.ex.length>4?' …':''}</span></button><button class="btn p sm" data-a="rstart" data-id="${esc(r.id)}">Start</button></div>`).join(''):`<div class="card"><p style="margin:0 0 10px">Nog geen schema's. Begin met een voorbeeld:</p>${tplList()}</div>`}
+ ${rs.length?`<details class="card"><summary style="font-weight:600;cursor:pointer">Voorbeeldschema's</summary>${tplList()}</details>`:''}
  <div class="sec"><h2>Laatste 8 weken</h2></div><div class="card">${weeksHTML(weeksCounts(ws))}</div>
  ${recentPR.length?`<div class="sec"><h2>Recente records</h2></div><div class="card">${recentPR.map(x=>`<button class="li" data-a="exopen" data-id="${esc(x.id)}"><span class="ico">${ic('trophy','style="width:24px;height:24px;fill:none;stroke:var(--yel);stroke-width:2"')}</span><span class="t"><b>${esc(ex(x.id).n)}</b><span class="sm mut">${esc(x.txt)} · ${fmtD(x.d)}</span></span></button>`).join('')}</div>`:''}
  <div class="sec"><h2>Recente trainingen</h2>${ws.length>3?`<button class="btn sm" data-a="tab" data-v="hist">Alles</button>`:''}</div>
@@ -529,20 +573,22 @@ function setTxt(s,k){
 }
 
 /* ---------- library ---------- */
-function exRow(e,extra=''){const b=bests(e.id);return `<button class="li" data-a="exopen" data-id="${esc(e.id)}"><span class="ico">${fig(e.p)}</span><span class="t"><b>${esc(e.n)}</b><span class="xs mut">${esc(e.m)} · ${esc(e.e)}${e.custom?' · eigen':''}</span></span>${b.n&&e.k==='wr'&&b.w?`<span class="badge">${wfmt(b.w)}</span>`:''}${extra}</button>`}
-function filterEx(q,m){q=q.trim().toLowerCase();return allEx().filter(e=>(m==='Alle'||e.m===m||(m==='Mijn'&&e.custom))&&(!q||e.n.toLowerCase().includes(q)||e.m.toLowerCase().includes(q)||e.e.toLowerCase().includes(q)))}
+function exRow(e,extra=''){const b=bests(e.id);return `<button class="li" data-a="exopen" data-id="${esc(e.id)}"><span class="ico">${fig(e.p)}</span><span class="t"><b>${esc(e.n)}</b><span class="xs mut">${esc(e.m)} · ${esc(e.e)}${e.custom?' · eigen':''}${avail(e)?'':' · <span style="color:var(--red)">materiaal ontbreekt</span>'}</span></span>${b.n&&e.k==='wr'&&b.w?`<span class="badge">${wfmt(b.w)}</span>`:''}${extra}</button>`}
+function filterEx(q,m,all){q=q.trim().toLowerCase();return allEx().filter(e=>(all||avail(e))&&(m==='Alle'||e.m===m||(m==='Mijn'&&e.custom))&&(!q||e.n.toLowerCase().includes(q)||e.m.toLowerCase().includes(q)||e.e.toLowerCase().includes(q)))}
 function chips(cur,act){return `<div class="chips">${['Alle',...(items('x').length?['Mijn']:[]),...MUSC].map(m=>`<button class="chip ${m===cur?'on':''}" data-a="${act}" data-m="${esc(m)}">${esc(m)}</button>`).join('')}</div>`}
 function vLib(){
  return top('Oefeningen',false,`<button class="ib" data-a="newex" aria-label="Eigen oefening">${ic('plus')}</button>`)+`<div class="wrap"><input class="in" type="search" id="libq" data-in="libq" placeholder="Zoek ${allEx().length} oefeningen…" value="${esc(st.lib.q)}"></div>${chips(st.lib.m,'libm')}<div class="wrap" id="liblist">${libList()}</div>`;
 }
-function libList(){const l=filterEx(st.lib.q,st.lib.m);return l.length?`<div class="card" style="padding:4px 12px">${l.map(e=>exRow(e)).join('')}</div>`:`<div class="empty">Niets gevonden. <button class="btn sm" data-a="newex">Eigen oefening maken</button></div>`}
+const eqHead=(all,n,act)=>filtering()?`<div class="row sm" style="margin:0 0 4px"><span class="mut">${all?'Alle oefeningen':'Met jouw materiaal'} · ${n}</span><button class="btn sm" style="flex:none" data-a="${act}">${all?'Enkel mijn materiaal':'Toon alles'}</button></div>`:'';
+function libList(){const l=filterEx(st.lib.q,st.lib.m,st.lib.all);return eqHead(st.lib.all,l.length,'liball')+(l.length?`<div class="card" style="padding:4px 12px;margin-top:4px">${l.map(e=>exRow(e)).join('')}</div>`:`<div class="empty">Niets gevonden. <button class="btn sm" data-a="newex">Eigen oefening maken</button></div>`)}
 function vExercise(pg){
  const e=ex(pg.id),info=PI[e.p]||PI.sq,b=bests(e.id),h=exHistory(e.id);
  const yt='https://www.youtube.com/results?search_query='+encodeURIComponent(e.n+' exercise proper form');
  const pts=[];for(const x of [...h].reverse()){let m=0;for(const s of x.sets)m=Math.max(m,e.k==='wr'?e1(+s.w,+s.r):e.k==='r'?+s.r||0:e.k==='t'?+s.s||0:+s.d||0);if(m)pts.push([x.date,e.k==='wr'?+toD(m):m])}
  const tiles=e.k==='wr'?[[wfmt(b.w),'zwaarste gewicht'+(b.wr?` (×${b.wr})`:'')],[wfmt(b.e1),'geschat 1RM'],[b.r||'–','meeste reps'],[b.vol?volfmt(b.vol)+' '+U():'–','beste set-volume']]:e.k==='r'?[[b.r||'–','meeste reps'],[b.w?'+'+wfmt(b.w):'–','meeste extra gewicht']]:e.k==='t'?[[b.s?dur(b.s):'–','langste tijd'],[b.n,'sets gelogd']]:[[b.d?b.d.toLocaleString('nl-BE')+' km':'–','langste afstand'],[b.s?dur(b.s):'–','langste tijd']];
  return top(e.n)+`<div class="wrap"><div class="demo"><svg class="fig" data-anim="${esc(e.p)}" viewBox="0 -14 200 204" role="img" aria-label="Bewegende demo van ${esc(e.n)}"></svg></div>
- <p class="sm mut" style="margin:10px 0 0">${esc(e.m)} · ${esc(e.e)} · ${esc(KINDS[e.k])}</p>
+ <p class="sm mut" style="margin:10px 0 0">${esc(e.m)} · ${esc(KINDS[e.k])}</p>
+ <p class="sm" style="margin:4px 0 0"><b>Materiaal:</b> ${needLabels(e).length?needLabels(e).map(esc).join(', '):'geen nodig'}${avail(e)?'':' · <span style="color:var(--red)">niet in jouw materiaal</span>'}</p>
  ${e.t?`<p style="font-size:18px;font-weight:600;margin:8px 0">${esc(e.t)}</p>`:''}
  <a class="btn b full" style="text-decoration:none;margin-top:6px" href="${yt}" target="_blank" rel="noopener">${ic('video')} Bekijk video's van deze oefening</a>
  <div class="sec"><h2>Zo doe je het</h2><span class="xs mut">${esc(info.n)}</span></div><ol class="steps">${info.s.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
@@ -568,9 +614,9 @@ function vPick(pg){
  <div class="wrap"><input class="in" type="search" data-in="pickq" placeholder="Zoeken…" value="${esc(pg.q||'')}"></div>${chips(pg.m||'Alle','pickm')}<div class="wrap" id="picklist">${pickList(pg)}</div>`;
 }
 function pickList(pg){
- const l=filterEx(pg.q||'',pg.m||'Alle');
- if(!l.length)return `<div class="empty">Niets gevonden.</div>`;
- return `<div class="card" style="padding:4px 12px">${l.map(e=>{const on=pg.sel.includes(e.id);return `<button class="li" data-a="picktog" data-id="${esc(e.id)}" aria-pressed="${on}" style="${on?'background:color-mix(in srgb,var(--blue) 12%,transparent)':''}"><span class="ico">${fig(e.p)}</span><span class="t"><b>${esc(e.n)}</b><span class="xs mut">${esc(e.m)} · ${esc(e.e)}</span></span>${on?`<span class="badge" style="background:var(--blue);color:#fff">${pg.multi?pg.sel.indexOf(e.id)+1:'✓'}</span>`:''}</button>`}).join('')}</div>`;
+ const l=filterEx(pg.q||'',pg.m||'Alle',pg.all),h=eqHead(pg.all,l.length,'pickall');
+ if(!l.length)return h+`<div class="empty">Niets gevonden.</div>`;
+ return h+`<div class="card" style="padding:4px 12px;margin-top:4px">${l.map(e=>{const on=pg.sel.includes(e.id);return `<button class="li" data-a="picktog" data-id="${esc(e.id)}" aria-pressed="${on}" style="${on?'background:color-mix(in srgb,var(--blue) 12%,transparent)':''}"><span class="ico">${fig(e.p)}</span><span class="t"><b>${esc(e.n)}</b><span class="xs mut">${esc(e.m)} · ${esc(e.e)}</span></span>${on?`<span class="badge" style="background:var(--blue);color:#fff">${pg.multi?pg.sel.indexOf(e.id)+1:'✓'}</span>`:''}</button>`}).join('')}</div>`;
 }
 
 /* ---------- active workout ---------- */
@@ -772,6 +818,7 @@ function vMe(){
  ${prs.length?Object.keys(byM).sort((a,b)=>MUSC.indexOf(a)-MUSC.indexOf(b)).map(m=>`<div class="card" style="padding:6px 14px"><p class="xs mut" style="margin:6px 0 0;font-weight:700">${esc(m)}</p>${byM[m].map(({id,b})=>{const e=ex(id);return `<button class="li" data-a="exopen" data-id="${esc(id)}"><span class="t"><b>${esc(e.n)}</b>${e.k==='wr'&&b.e1?`<span class="xs mut">1RM ≈ ${wfmt(b.e1)}</span>`:''}</span><b>${e.k==='wr'?wfmt(b.w)+' × '+b.wr:e.k==='r'?b.r+' reps':e.k==='t'?dur(b.s):b.d+' km'}</b></button>`}).join('')}</div>`).join(''):`<div class="card empty">Je records verschijnen hier automatisch zodra je traint. Je kan ook oude PR's invullen.</div>`}
  <div class="sec"><h2>Spiergroepen</h2><span class="xs mut">sets, laatste 30 dagen</span></div><div class="card">${Object.keys(mc).length?Object.entries(mc).sort((a,b)=>b[1]-a[1]).map(([m,c])=>`<div class="mbar"><span>${esc(m)}</span><i style="width:${100*c/mx}%"></i><b>${c}</b></div>`).join(''):'<p class="mut" style="margin:0">Nog geen trainingen deze maand.</p>'}</div>
  <div class="sec"><h2>Lichaamsgewicht</h2><button class="btn sm" data-a="bwadd">${ic('plus')} Weging</button></div><div class="card">${bw.length>1?`<svg class="lc" data-p="${esc(JSON.stringify(bw.map(b=>[b.date,+toD(b.kg)])))}"></svg>`:''}${bw.length?`<p style="margin:8px 0 0">Laatste: <b>${wfmt(bw[bw.length-1].kg)}</b> op ${fmtD(bw[bw.length-1].date)}${bw.length>1?` · ${(()=>{const d=+toD(bw[bw.length-1].kg)-+toD(bw[0].kg);return (d>0?'+':'')+d.toFixed(1)+' '+U()+' sinds start'})()}`:''}</p>`:'<p class="mut" style="margin:0">Hou je gewicht bij om je progressie te zien.</p>'}</div>
+ <div class="sec"><h2>Mijn materiaal</h2><button class="btn sm" data-a="eqedit">Aanpassen</button></div><div class="card"><p style="margin:0">${esc(eqSummary())}</p>${filtering()?`<p class="sm mut" style="margin:6px 0 0">${allEx().filter(avail).length} oefeningen beschikbaar. Iets bijgekocht? Tik op Aanpassen.</p>`:''}</div>
  <div class="sec"><h2>Tools</h2></div><div class="grid2"><button class="btn" data-a="tool1rm">${ic('calc')} 1RM-calculator</button><button class="btn" data-a="toolplate">Schijvencalculator</button></div>
  <div class="sec"><h2>Instellingen</h2></div><div class="card"><div class="grid2"><div><label class="l" for="s-u" style="margin-top:0">Eenheid</label><select class="in" id="s-u" data-set="unit"><option value="kg" ${set.unit==='kg'?'selected':''}>kg</option><option value="lb" ${set.unit==='lb'?'selected':''}>lb</option></select></div><div><label class="l" for="s-r" style="margin-top:0">Rusttimer</label><select class="in" id="s-r" data-set="rest">${[0,30,45,60,90,120,150,180,240,300].map(v=>`<option value="${v}" ${+set.rest===v?'selected':''}>${v?dur(v):'Uit'}</option>`).join('')}</select></div></div>
  <label class="l" for="s-a">Scherm aan houden tijdens training</label><select class="in" id="s-a" data-set="awake"><option value="1" ${settings().awake!=='0'?'selected':''}>Aan</option><option value="0" ${settings().awake==='0'?'selected':''}>Uit</option></select>
@@ -842,6 +889,12 @@ document.addEventListener('click',async ev=>{
  case 'wopen':push({type:'wdetail',id});break;
  case 'newex':push({type:'newex'});break;
  case 'libm':st.lib.m=el.dataset.m;render();break;
+ case 'liball':st.lib.all=!st.lib.all;$('#liblist').innerHTML=libList();break;
+ case 'pickall':pg.all=!pg.all;$('#picklist').innerHTML=pickList(pg);break;
+ case 'eqtog':{const k=el.dataset.k;st.eq.has(k)?st.eq.delete(k):st.eq.add(k);$('#eqbox').outerHTML=equipForm();break}
+ case 'eqpreset':{const p=el.dataset.p;st.eq=p==='gym'?(st.eq.has('gym')?new Set():new Set(['gym'])):new Set();$('#eqbox').outerHTML=equipForm();break}
+ case 'eqedit':st.eq=new Set(myEq()||['gym']);modal(`<h2>Mijn materiaal</h2><p class="sm mut" style="margin:4px 0 0">We tonen alleen oefeningen en schema's die je met dit materiaal kan doen.</p>${equipForm()}<div class="row" style="margin-top:16px"><button class="btn" data-a="mclose">Annuleren</button><button class="btn p" data-a="eqsave">Opslaan</button></div>`);break;
+ case 'eqsave':{const set=st.eq||new Set();await save('settings',{...settings(),t:'s',equip:[...set]});st.eq=null;closeModal();exCache=null;render();scrollTo(0,0);toast(`${allEx().filter(avail).length} oefeningen beschikbaar met jouw materiaal`);break}
  case 'pickm':pg.m=el.dataset.m;render();break;
  case 'calm':st.hist.m=Math.min(0,st.hist.m+ +el.dataset.d);render();break;
  case 'addex':push({type:'pick',for:'workout',multi:true,sel:[]});break;
