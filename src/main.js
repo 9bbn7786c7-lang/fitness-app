@@ -410,7 +410,8 @@ const myProfile=()=>st.profiles.get(st.uid);
 function render(){
  const main=$('#main');
  if(st.mode==='loading'){return}
- if(st.mode==='auth'){$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vAuth();animate();return}
+ if(st.recovering){st.auth='newpw'}
+ if(st.mode==='auth'||st.recovering){$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vAuth();animate();return}
  if(st.mode==='cloud'&&(!st.ok.priv||!st.ok.prof)){main.innerHTML=`<div class="wrap" style="padding-top:38vh;text-align:center"><h1>IJZER</h1><p class="mut">Je gegevens worden geladen…</p></div>`;return}
  if(st.mode==='cloud'&&!myProfile()){$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vOnboard();animate();return}
  const pg=st.stack[st.stack.length-1];
@@ -894,7 +895,7 @@ document.addEventListener('click',async ev=>{
  case 'install':if(installEvt){installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;render()}break;
  case 'iosinstall':modal(`<h2>Op je beginscherm zetten</h2><ol class="steps"><li>Open deze pagina in Safari.</li><li>Tik onderaan op het Deel-icoon.</li><li>Scrol en kies “Zet op beginscherm”.</li><li>Tik op “Voeg toe”. IJZER opent nu schermvullend als app.</li></ol><button class="btn full" data-a="mclose">Begrepen</button>`);break;
  case 'noinstall':try{localStorage.setItem('ijzer.noinstall','1')}catch(e){}render();break;
- case 'authmode':if(el.dataset.m==='back'){st.mode='cloud'}else{st.auth=el.dataset.m;if(st.uid&&el.dataset.m==='newpw')st.mode='auth'}render();scrollTo(0,0);break;
+ case 'authmode':if(el.dataset.m==='back'){st.mode='cloud';st.recovering=false}else{st.auth=el.dataset.m;if(st.uid&&el.dataset.m==='newpw')st.mode='auth'}render();scrollTo(0,0);break;
  case 'logout':confirmBox('Uitloggen?','Een lopende training blijft bewaard in je account.','Uitloggen',async()=>{saveActiveNow();await api.signOut()},false);break;
  }
 });
@@ -946,7 +947,7 @@ document.addEventListener('submit',async ev=>{
   busy(false);
  }
  if(t==='forgot'){busy(true);try{await api.resetPassword(d.e.trim());toast('Check je mailbox voor de link.',5000);st.auth='login';render()}catch(e){authErr(e)}busy(false)}
- if(t==='newpw'){busy(true);try{await api.updatePassword(d.p);toast('Wachtwoord gewijzigd');st.auth='login';if(st.uid&&loadedFor===st.uid){st.mode='cloud';render()}else if(st.uid)loadAll(st.uid);else{st.mode='auth';render()}}catch(e){authErr(e)}busy(false)}
+ if(t==='newpw'){busy(true);try{await api.updatePassword(d.p);toast('Wachtwoord gewijzigd');st.recovering=false;st.auth='login';try{history.replaceState(null,'',location.pathname)}catch(e){}if(st.uid&&loadedFor===st.uid){st.mode='cloud';render()}else if(st.uid)loadAll(st.uid);else{st.mode='auth';render()}}catch(e){authErr(e)}busy(false)}
  if(t==='onboard'){
   const h=uname();if(!h)return;busy(true);
   try{if(!await api.usernameAvailable(h)){toast('Deze gebruikersnaam is al bezet.');busy(false);return}
@@ -1006,16 +1007,18 @@ async function loadAll(uid){
  }catch(e){console.error(e);$('#main').innerHTML=`<div class="wrap" style="padding-top:30vh;text-align:center"><h1>IJZER</h1><p class="mut">Je gegevens konden niet geladen worden. Controleer je internetverbinding.</p><button class="btn" onclick="location.reload()">Opnieuw proberen</button></div>`;loadedFor=null}
 }
 function toAuth(mode='login'){
+ st.recovering=false;
  if(st.uid&&!Object.keys(outbox).length){try{localStorage.removeItem(kC());localStorage.removeItem(kP())}catch(e){}}
  outbox={};flushFailed=false;try{if(wl&&wl!=='pending')wl.release()}catch(e){}wl=null;
  loadedFor=null;Object.assign(st,{mode:'auth',auth:mode,uid:null,items:new Map(),profiles:new Map(),follows:[],stats:new Map(),stack:[],active:null,fq:'',fres:[]});rest.end=0;lastStats='';render();
 }
 async function boot(){
+ if(/type=recovery/.test(location.hash+location.search))st.recovering=true;
  if(!api.configured){st.mode='auth';st.auth='config';render();return}
  api.onAuth((ev,uid,email)=>{
-  if(ev==='PASSWORD_RECOVERY'){st.mode='auth';st.auth='newpw';st.uid=uid;render();return}
+  if(ev==='PASSWORD_RECOVERY'){st.recovering=true;st.auth='newpw';st.uid=uid;st.email=email||'';setTimeout(()=>loadAll(uid),0);render();return}
   if(ev==='SIGNED_OUT'||!uid){toAuth();return}
-  if(ev==='SIGNED_IN'||ev==='INITIAL_SESSION'){st.email=email||'';if(st.mode==='auth'&&st.auth==='newpw')return;setTimeout(()=>loadAll(uid),0)}
+  if(ev==='SIGNED_IN'||ev==='INITIAL_SESSION'){st.email=email||'';setTimeout(()=>loadAll(uid),0)}
  });
  const uid=await api.getUserId();
  if(!uid&&st.mode==='loading')toAuth();
