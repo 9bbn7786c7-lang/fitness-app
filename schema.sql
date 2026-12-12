@@ -1,0 +1,94 @@
+-- IJZER database. Plak dit volledig in Supabase > SQL Editor en klik "Run".
+
+-- ---------- profielen ----------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users on delete cascade,
+  username text not null check (username ~ '^[a-z0-9_.]{3,20}$'),
+  name text not null default '' check (char_length(name) <= 40),
+  goal text not null default '' check (char_length(goal) <= 40),
+  bio text not null default '' check (char_length(bio) <= 160),
+  created_at timestamptz not null default now()
+);
+create unique index if not exists profiles_username_key on public.profiles (lower(username));
+alter table public.profiles enable row level security;
+
+create policy "Ingelogde gebruikers zien profielen" on public.profiles
+  for select to authenticated using (true);
+create policy "Eigen profiel aanmaken" on public.profiles
+  for insert to authenticated with check (id = auth.uid());
+create policy "Eigen profiel wijzigen" on public.profiles
+  for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+-- Maakt automatisch een profiel aan bij registratie (gebruikersnaam uit het formulier)
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.raw_user_meta_data ? 'username' then
+    insert into public.profiles (id, username, name)
+    values (new.id, lower(new.raw_user_meta_data->>'username'), coalesce(new.raw_user_meta_data->>'name', ''));
+  end if;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+-- Controle of een gebruikersnaam vrij is (ook vóór het inloggen)
+create or replace function public.username_available(u text)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select not exists (select 1 from public.profiles where lower(username) = lower(u));
+$$;
+grant execute on function public.username_available(text) to anon, authenticated;
+
+-- ---------- privégegevens (trainingen, schema's, PR's, instellingen) ----------
+create table if not exists public.items (
+  user_id uuid not null references auth.users on delete cascade,
+  id text not null,
+  t text not null default '',
+  data jsonb not null,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+alter table public.items enable row level security;
+create policy "Alleen eigen gegevens" on public.items
+  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- ---------- vrienden ----------
+-- Een rij betekent "follower wil vrienden zijn met followee". Twee rijen in beide richtingen = vrienden.
+create table if not exists public.follows (
+  follower uuid not null references auth.users on delete cascade,
+  followee uuid not null references auth.users on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (follower, followee),
+  check (follower <> followee)
+);
+alter table public.follows enable row level security;
+create policy "Eigen vriendschappen zien" on public.follows
+  for select to authenticated using (follower = auth.uid() or followee = auth.uid());
+create policy "Verzoek sturen" on public.follows
+  for insert to authenticated with check (follower = auth.uid());
+create policy "Verzoek of vriend verwijderen" on public.follows
+  for delete to authenticated using (follower = auth.uid() or followee = auth.uid());
+
+create or replace function public.are_friends(a uuid, b uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.follows where follower = a and followee = b)
+     and exists (select 1 from public.follows where follower = b and followee = a);
+$$;
+
+-- ---------- statistieken (alleen zichtbaar voor jezelf en je vrienden) ----------
+create table if not exists public.stats (
+  user_id uuid primary key references auth.users on delete cascade,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.stats enable row level security;
+create policy "Stats van jezelf en vrienden" on public.stats
+  for select to authenticated using (user_id = auth.uid() or public.are_friends(auth.uid(), user_id));
+create policy "Eigen stats aanmaken" on public.stats
+  for insert to authenticated with check (user_id = auth.uid());
+create policy "Eigen stats wijzigen" on public.stats
+  for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Live meldingen bij nieuwe vriendschapsverzoeken
+alter publication supabase_realtime add table public.follows;

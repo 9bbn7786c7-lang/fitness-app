@@ -1,0 +1,1023 @@
+import * as api from './api.js';
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const DAY=864e5;
+const IC={home:'M3 11l9-8 9 8M5 10v10h14V10',hist:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',lib:'M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12',friends:'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 100-6M22 20c0-3-2-5-5-5',me:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6',plus:'M12 5v14M5 12h14',check:'M5 12l5 5 9-10',x:'M6 6l12 12M18 6L6 18',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',back:'M15 5l-7 7 7 7',search:'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4',trophy:'M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v4M8 20h8',clock:'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2',play:'M7 4l13 8-13 8z',chev:'M9 5l7 7-7 7',video:'M3 6h13v12H3zM16 10l5-3v10l-5-3',calc:'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',edit:'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',swap:'M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7'};
+const ic=(n,s='')=>`<svg viewBox="0 0 24 24" ${s}><path d="${IC[n]}"/></svg>`;
+const fmtD=t=>new Date(t).toLocaleDateString('nl-BE',{weekday:'short',day:'numeric',month:'short'});
+const fmtDL=t=>new Date(t).toLocaleDateString('nl-BE',{day:'numeric',month:'long',year:'numeric'});
+const dur=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}u ${String(m).padStart(2,'0')}m`:`${m}:${String(x).padStart(2,'0')}`};
+const clock=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+const parseDay=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d,12).getTime()};
+const weekStart=t=>{const d=new Date(t);d.setHours(0,0,0,0);const w=(d.getDay()+6)%7;return d.getTime()-w*DAY};
+const num=v=>{if(v===''||v==null)return '';const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:''};
+
+/* ---------- exercises ---------- */
+const EXR=`bench|Bench press|Borst|Barbell|bp|wr|Schouderbladen samen en omlaag, voeten stevig op de grond, laat de stang zakken tot je onderborst.
+ibench|Incline bench press|Borst|Barbell|ip|wr|Bank op 30–45°. De stang zakt naar je bovenborst.
+dbench|Decline bench press|Borst|Barbell|bp|wr|Haak je benen goed vast; de stang gaat naar je onderste borst.
+dbp|Dumbbell bench press|Borst|Dumbbell|bp|wr|Dumbbells zakken tot naast je borst, ellebogen ±45° van je romp.
+idbp|Incline dumbbell press|Borst|Dumbbell|ip|wr|Druk de dumbbells boven je bovenborst, licht naar elkaar toe.
+sbench|Smith machine bench press|Borst|Smith|bp|wr|Leg de bank zo dat de stang op je onderborst landt.
+cpress|Chest press (machine)|Borst|Machine|bp|wr|Handgrepen op borsthoogte, rug tegen het kussen.
+dfly|Dumbbell fly|Borst|Dumbbell|fl|wr|Lichte buiging in je ellebogen, voel de rek in je borst.
+cfly|Cable fly|Borst|Kabel|fl|wr|Breng je handen in een boog samen voor je borst.
+pecdeck|Pec deck|Borst|Machine|fl|wr|Ellebogen op schouderhoogte, knijp 1 tel samen.
+pushup|Push-up|Borst|Lichaamsgewicht|pp|r|Lichaam als een plank, borst bijna tot de grond.
+dips|Dips (borst)|Borst|Lichaamsgewicht|dp|r|Leun iets voorover om je borst meer te raken.
+dpush|Decline push-up|Borst|Lichaamsgewicht|pp|r|Voeten verhoogd: meer nadruk op je bovenborst.
+ipush|Incline push-up|Borst|Lichaamsgewicht|pp|r|Handen op een bank: makkelijkere variant voor beginners.
+pullover|Dumbbell pullover|Borst|Dumbbell|tro|wr|Armen bijna gestrekt, laat de dumbbell achter je hoofd zakken.
+lcfly|Low-to-high cable fly|Borst|Kabel|ra|wr|Van laag naar hoog, richt op je bovenborst.
+landpress|Landmine press|Borst|Barbell|oh|wr|Druk schuin naar voren en omhoog.
+svend|Svend press|Borst|Overig|ra|wr|Knijp een schijf tussen je handpalmen en druk vooruit.
+dead|Deadlift|Rug|Barbell|hg|wr|Stang tegen je schenen, rug neutraal, duw de vloer weg.
+sumo|Sumo deadlift|Rug|Barbell|hg|wr|Brede stand, tenen naar buiten, handen binnen je knieën.
+rack|Rack pull|Rug|Barbell|hg|wr|Start net onder de knie, focus op de lockout.
+brow|Barbell row|Rug|Barbell|row|wr|Romp ±45°, trek de stang naar je navel.
+pendlay|Pendlay row|Rug|Barbell|row|wr|Elke herhaling vanaf de grond, explosief trekken.
+dbrow|Dumbbell row (één arm)|Rug|Dumbbell|row|wr|Knie en hand op de bank, trek je elleboog langs je heup.
+trow|T-bar row|Rug|Barbell|row|wr|Borst vooruit, trek de handgrepen naar je borst.
+crow|Seated cable row|Rug|Kabel|row|wr|Rechtop zitten, schouderbladen samenknijpen aan het einde.
+mrow|Machine row|Rug|Machine|row|wr|Borst tegen het kussen, trek met je ellebogen.
+csrow|Chest-supported row|Rug|Dumbbell|row|wr|Borst op een schuine bank: geen momentum mogelijk.
+pullup|Pull-up|Rug|Lichaamsgewicht|pu|r|Handpalmen van je weg, trek tot je kin boven de stang.
+chinup|Chin-up|Rug|Lichaamsgewicht|pu|r|Handpalmen naar je toe: meer biceps.
+apull|Assisted pull-up|Rug|Machine|pu|wr|Vul het hulpgewicht in; minder hulp = zwaarder.
+latpd|Lat pulldown|Rug|Kabel|pu|wr|Trek naar je bovenborst met een lichte achteroverleun.
+clatpd|Close-grip lat pulldown|Rug|Kabel|pu|wr|V-handvat, ellebogen dicht bij je lichaam.
+slpd|Straight-arm pulldown|Rug|Kabel|tr|wr|Armen gestrekt, duw de kabel naar je dijen.
+facepull|Face pull|Schouders|Kabel|row|wr|Touw naar je gezicht, ellebogen hoog, duimen naar achteren.
+hyper|Back extension|Rug|Lichaamsgewicht|hg|r|Buig vanuit je heupen en kom tot een rechte lijn.
+goodm|Good morning|Hamstrings|Barbell|hg|wr|Stang op je rug, heupen naar achteren, rug recht.
+invrow|Inverted row|Rug|Lichaamsgewicht|row|r|Lichaam recht onder een stang, trek je borst omhoog.
+shrug|Barbell shrug|Rug|Barbell|sh|wr|Schouders recht omhoog, niet rollen.
+dshrug|Dumbbell shrug|Rug|Dumbbell|sh|wr|Hou 1 tel vast bovenaan.
+meadow|Meadows row|Rug|Barbell|row|wr|Landmine-stang, één arm, voeten in spreidstand.
+sealrow|Seal row|Rug|Barbell|row|wr|Liggend op een hoge bank: puur rugwerk.
+ohp|Overhead press|Schouders|Barbell|oh|wr|Billen en buik aanspannen, druk de stang recht boven je hoofd.
+dbohp|Dumbbell shoulder press|Schouders|Dumbbell|oh|wr|Zittend of staand, dumbbells van oorhoogte omhoog.
+arnold|Arnold press|Schouders|Dumbbell|oh|wr|Draai je handpalmen tijdens het drukken naar voren.
+mshp|Shoulder press (machine)|Schouders|Machine|oh|wr|Handgrepen op schouderhoogte, rug tegen het kussen.
+pushp|Push press|Schouders|Barbell|oh|wr|Kleine kniebuiging: je benen brengen de stang op gang.
+latr|Lateral raise|Schouders|Dumbbell|ra|wr|Til zijwaarts tot schouderhoogte, pinken iets hoger.
+clatr|Cable lateral raise|Schouders|Kabel|ra|wr|Kabel achter je lichaam voor constante spanning.
+mlatr|Lateral raise (machine)|Schouders|Machine|ra|wr|Je ellebogen leiden de beweging.
+frontr|Front raise|Schouders|Dumbbell|ra|wr|Til voor je uit tot ooghoogte, zak gecontroleerd.
+rdfly|Reverse fly|Schouders|Dumbbell|fl|wr|Voorovergebogen, armen zijwaarts openen.
+rpdeck|Reverse pec deck|Schouders|Machine|fl|wr|Achterkant schouder: armen naar achteren openen.
+uprow|Upright row|Schouders|Barbell|sh|wr|Trek tot borsthoogte, ellebogen hoger dan je handen.
+lmpress|Landmine shoulder press|Schouders|Barbell|oh|wr|Schoudervriendelijke drukbeweging.
+hspu|Handstand push-up|Schouders|Lichaamsgewicht|oh|r|Tegen een muur, hoofd gecontroleerd naar de grond.
+bcurl|Barbell curl|Biceps|Barbell|cu|wr|Ellebogen tegen je zij, niet zwaaien.
+ezcurl|EZ-bar curl|Biceps|EZ-bar|cu|wr|De gebogen stang is vriendelijker voor je polsen.
+dcurl|Dumbbell curl|Biceps|Dumbbell|cu|wr|Draai je pols naar buiten bovenaan.
+hammer|Hammer curl|Biceps|Dumbbell|cu|wr|Duimen omhoog; traint ook je onderarm.
+incurl|Incline dumbbell curl|Biceps|Dumbbell|cu|wr|Op een schuine bank, armen hangen achter je.
+precurl|Preacher curl|Biceps|EZ-bar|cu|wr|Armen op het kussen, niet helemaal strekken onderaan.
+ccurl|Cable curl|Biceps|Kabel|cu|wr|Constante spanning door de kabel.
+conc|Concentration curl|Biceps|Dumbbell|cu|wr|Elleboog tegen de binnenkant van je dij.
+spider|Spider curl|Biceps|Dumbbell|cu|wr|Borst op een schuine bank, armen hangen recht naar beneden.
+mcurl|Bicep curl (machine)|Biceps|Machine|cu|wr|Gecontroleerd, volle range.
+rcurl|Reverse curl|Onderarmen|Barbell|cu|wr|Bovenhandse greep: traint je onderarmen.
+pushd|Triceps pushdown|Triceps|Kabel|tr|wr|Ellebogen vast tegen je zij, duw volledig uit.
+rpushd|Rope pushdown|Triceps|Kabel|tr|wr|Trek het touw onderaan uit elkaar.
+skull|Skull crusher|Triceps|EZ-bar|tro|wr|Liggend; de stang zakt naar je voorhoofd, ellebogen stil.
+ohext|Overhead triceps extension|Triceps|Dumbbell|tro|wr|Dumbbell achter je hoofd, ellebogen naar voren gericht.
+cohext|Cable overhead extension|Triceps|Kabel|tro|wr|Met je rug naar de kabel, strek naar voren-boven.
+cgbench|Close-grip bench press|Triceps|Barbell|bp|wr|Handen op schouderbreedte, ellebogen dicht bij je lichaam.
+tdips|Dips (triceps)|Triceps|Lichaamsgewicht|dp|r|Romp rechtop houden voor meer triceps.
+bdips|Bench dips|Triceps|Lichaamsgewicht|dp|r|Handen op een bank achter je, zak tot 90°.
+kickb|Triceps kickback|Triceps|Dumbbell|tr|wr|Bovenarm parallel aan de grond, strek naar achteren.
+diapush|Diamond push-up|Triceps|Lichaamsgewicht|pp|r|Handen samen in een ruit onder je borst.
+jmpress|JM press|Triceps|Barbell|bp|wr|Mix van close-grip bench en skull crusher.
+squat|Back squat|Benen|Barbell|sq|wr|Stang op je bovenrug, zak tot je heupen onder je knieën, knieën volgen je tenen.
+fsquat|Front squat|Benen|Barbell|sq|wr|Stang op je voorste schouders, ellebogen hoog, romp rechtop.
+gsquat|Goblet squat|Benen|Dumbbell|sq|wr|Dumbbell tegen je borst: de ideale squat om mee te starten.
+hsquat|Hack squat|Benen|Machine|sq|wr|Rug tegen het kussen, diep zakken.
+ssquat|Smith machine squat|Benen|Smith|sq|wr|Voeten iets voor de stang.
+bwsquat|Bodyweight squat|Benen|Lichaamsgewicht|sq|r|Armen vooruit voor balans.
+lpress|Leg press|Benen|Machine|lp|wr|Onderrug tegen het kussen, knieën niet op slot.
+lext|Leg extension|Benen|Machine|le|wr|1 tel bovenaan vasthouden.
+lunge|Lunge|Benen|Dumbbell|lu|wr|Grote stap, achterste knie bijna tot de grond.
+wlunge|Walking lunge|Benen|Dumbbell|lu|wr|Stap door naar de volgende lunge.
+rlunge|Reverse lunge|Benen|Dumbbell|lu|wr|Stap naar achteren: vriendelijker voor je knieën.
+bss|Bulgarian split squat|Benen|Dumbbell|lu|wr|Achterste voet op een bank, zak recht naar beneden.
+stepup|Step-up|Benen|Dumbbell|lu|wr|Duw je op met het been op de bank, niet afzetten met het andere.
+pistol|Pistol squat|Benen|Lichaamsgewicht|sq|r|Op één been, ander been gestrekt vooruit.
+sissy|Sissy squat|Benen|Lichaamsgewicht|sq|r|Knieën naar voren, lichaam schuin naar achteren.
+wsit|Wall sit|Benen|Lichaamsgewicht|sq|t|Rug tegen de muur, knieën op 90°.
+bsquat|Box squat|Benen|Barbell|sq|wr|Ga kort zitten op een box en duw explosief op.
+pausesq|Pause squat|Benen|Barbell|sq|wr|2 tellen pauze onderaan.
+belt|Belt squat|Benen|Machine|sq|wr|Ontlast je rug volledig.
+pendsq|Pendulum squat|Benen|Machine|sq|wr|Diepe range, constante spanning.
+cossack|Cossack squat|Benen|Lichaamsgewicht|lu|r|Zijwaarts, één been gestrekt.
+rdl|Romanian deadlift|Hamstrings|Barbell|hg|wr|Knieën licht gebogen, heupen naar achteren tot je rek voelt.
+drdl|Dumbbell Romanian deadlift|Hamstrings|Dumbbell|hg|wr|Dumbbells dicht langs je benen.
+sldl|Stiff-leg deadlift|Hamstrings|Barbell|hg|wr|Bijna gestrekte benen.
+lcurl|Lying leg curl|Hamstrings|Machine|lc|wr|Heupen op het kussen houden.
+slcurl|Seated leg curl|Hamstrings|Machine|lc|wr|Kussen net boven je enkels.
+nordic|Nordic curl|Hamstrings|Lichaamsgewicht|lc|r|Laat je zo traag mogelijk voorover zakken.
+srdl|Single-leg RDL|Hamstrings|Dumbbell|hg|wr|Op één been, heupen recht houden.
+ghr|Glute-ham raise|Hamstrings|Machine|lc|r|Knieën op het kussen, kom op met je hamstrings.
+hthrust|Hip thrust|Bilspieren|Barbell|ht|wr|Bovenrug op de bank, knijp je billen bovenaan.
+bridge|Glute bridge|Bilspieren|Lichaamsgewicht|ht|r|Op de grond, duw je heupen omhoog.
+mht|Hip thrust (machine)|Bilspieren|Machine|ht|wr|Kin licht naar je borst.
+ckick|Cable kickback|Bilspieren|Kabel|lc|wr|Been naar achteren, rug niet hol.
+abduct|Hip abduction|Bilspieren|Machine|le|wr|Knieën naar buiten duwen.
+adduct|Hip adduction|Benen|Machine|le|wr|Knieën naar binnen, gecontroleerd.
+pthrough|Cable pull-through|Bilspieren|Kabel|hg|wr|Heupen naar achteren, knijp je billen naar voren.
+frog|Frog pump|Bilspieren|Lichaamsgewicht|ht|r|Voetzolen tegen elkaar, korte pompende herhalingen.
+scalf|Standing calf raise|Kuiten|Machine|ca|wr|Volledig strekken en diep zakken.
+secalf|Seated calf raise|Kuiten|Machine|ca|wr|Traint vooral de diepere kuitspier.
+lpcalf|Calf press (leg press)|Kuiten|Machine|ca|wr|Alleen de bal van je voet op het platform.
+bwcalf|Bodyweight calf raise|Kuiten|Lichaamsgewicht|ca|r|Op een trede voor extra range.
+dcalf|Single-leg calf raise|Kuiten|Dumbbell|ca|wr|Hou je vast voor balans.
+plank|Plank|Core|Lichaamsgewicht|pl|t|Ellebogen onder je schouders, billen aanspannen.
+splank|Side plank|Core|Lichaamsgewicht|pl|t|Heupen omhoog in een rechte lijn.
+crunch|Crunch|Core|Lichaamsgewicht|cr|r|Krul je romp, onderrug blijft op de grond.
+ccrunch|Cable crunch|Core|Kabel|cr|wr|Geknield, krul naar beneden vanuit je buik.
+hlr|Hanging leg raise|Core|Lichaamsgewicht|lr2|r|Niet zwaaien, kantel je bekken bovenaan.
+hkr|Hanging knee raise|Core|Lichaamsgewicht|lr2|r|Makkelijkere variant van de leg raise.
+lraise|Lying leg raise|Core|Lichaamsgewicht|cr|r|Druk je onderrug tegen de grond.
+russian|Russian twist|Core|Lichaamsgewicht|cr|r|Draai vanuit je romp, niet alleen met je armen.
+abwheel|Ab wheel rollout|Core|Overig|pp|r|Rol uit zonder dat je onderrug doorzakt.
+deadbug|Dead bug|Core|Lichaamsgewicht|cr|r|Tegenovergestelde arm en been strekken.
+situp|Sit-up|Core|Lichaamsgewicht|cr|r|Gecontroleerd op en neer.
+vup|V-up|Core|Lichaamsgewicht|cr|r|Armen en benen tegelijk omhoog.
+mclimb|Mountain climber|Core|Lichaamsgewicht|run|t|Knieën snel naar je borst in plankpositie.
+pallof|Pallof press|Core|Kabel|oh|wr|Weersta de draaiing, druk recht vooruit.
+woodchop|Cable woodchop|Core|Kabel|ra|wr|Diagonaal van hoog naar laag draaien.
+hollow|Hollow hold|Core|Lichaamsgewicht|cr|t|Onderrug plat, schouders en benen los van de grond.
+dragon|Dragon flag|Core|Lichaamsgewicht|lr2|r|Gevorderd: hou je lichaam kaarsrecht.
+wcurl|Wrist curl|Onderarmen|Barbell|cu|wr|Onderarmen op je dijen, alleen je pols beweegt.
+farmer|Farmer's walk|Onderarmen|Dumbbell|car|t|Zware dumbbells, rechtop lopen, schouders laag.
+dhang|Dead hang|Onderarmen|Lichaamsgewicht|pu|t|Hang zo lang mogelijk aan de stang.
+plate|Plate pinch|Onderarmen|Overig|car|t|Knijp twee schijven samen met je vingers.
+clean|Power clean|Full body|Barbell|hg|wr|Explosief strekken, vang de stang op je schouders.
+snatch|Power snatch|Full body|Barbell|oh|wr|In één beweging van de grond boven je hoofd.
+cleanj|Clean & jerk|Full body|Barbell|oh|wr|Techniek eerst: oefen met een lege stang.
+thruster|Thruster|Full body|Barbell|sq|wr|Front squat die overloopt in een press.
+kbswing|Kettlebell swing|Full body|Kettlebell|sw|wr|De kracht komt uit je heupen, niet uit je armen.
+kbgob|Kettlebell goblet squat|Benen|Kettlebell|sq|wr|Kettlebell tegen je borst.
+tgu|Turkish get-up|Full body|Kettlebell|oh|wr|Langzaam, de kettlebell blijft boven je schouder.
+burpee|Burpee|Full body|Lichaamsgewicht|jump|r|Plank, push-up, sprong: één vloeiende beweging.
+boxjump|Box jump|Full body|Lichaamsgewicht|jump|r|Zacht landen, stap terug naar beneden.
+jjack|Jumping jacks|Cardio|Lichaamsgewicht|jump|t|Goede warming-up.
+sled|Sled push|Full body|Overig|run|d|Lage houding, korte krachtige stappen.
+wball|Wall ball|Full body|Overig|sq|r|Squat en gooi de bal naar een doel.
+mbslam|Medicine ball slam|Full body|Overig|jump|r|Gooi de bal hard naar de grond.
+battle|Battle ropes|Full body|Overig|ra|t|Snelle golven met beide armen.
+run|Hardlopen|Cardio|Geen|run|d|Ontspannen schouders, kleine passen.
+tread|Loopband|Cardio|Cardio-toestel|run|d|Zet de band op 1% helling voor een realistischer gevoel.
+bike|Fietsen (hometrainer)|Cardio|Cardio-toestel|bike|d|Zadel op heuphoogte als je ernaast staat.
+erg|Roeien (ergometer)|Cardio|Cardio-toestel|erg|d|Benen, romp, armen; en terug in omgekeerde volgorde.
+ski|SkiErg|Cardio|Cardio-toestel|tro|d|Trek met je hele lichaam, niet enkel je armen.
+stair|Stairmaster|Cardio|Cardio-toestel|lu|t|Niet op de leuningen hangen.
+ellip|Crosstrainer|Cardio|Cardio-toestel|run|t|Rechtop blijven staan.
+rope|Touwspringen|Cardio|Overig|jump|t|Blijf op de ballen van je voeten.
+walk|Wandelen|Cardio|Geen|car|d|Stevig tempo telt al als training.
+swim|Zwemmen|Cardio|Geen|run|d|Rustig ademen, lang uitglijden.`.split('\n').map(l=>{const [id,n,m,e,p,k,t]=l.split('|');return {id,n,m,e,p,k,t}});
+const MUSC=['Borst','Rug','Schouders','Biceps','Triceps','Benen','Hamstrings','Bilspieren','Kuiten','Core','Onderarmen','Full body','Cardio'];
+const EQ=['Barbell','Dumbbell','Machine','Kabel','Lichaamsgewicht','Kettlebell','Smith','EZ-bar','Band','Cardio-toestel','Overig','Geen'];
+const KINDS={wr:'Gewicht × reps',r:'Reps (+ extra gewicht)',t:'Tijd',d:'Afstand + tijd'};
+
+/* ---------- movement patterns: instructions ---------- */
+const PI={
+sq:{n:'Squat',s:['Voeten op schouderbreedte, tenen licht naar buiten.','Adem in, span je buik aan en hou je borst omhoog.','Zak met je heupen naar achteren en beneden; je knieën volgen je tenen.','Duw door je hele voet terug omhoog tot je rechtop staat.'],f:['Knieën die naar binnen vallen','Hielen die loskomen','Ronde onderrug onderaan']},
+hg:{n:'Hip hinge',s:['Voeten op heupbreedte, gewicht dicht bij je lichaam.','Duw je heupen naar achteren met een neutrale, rechte rug.','Hou je armen lang en je schouders boven het gewicht.','Kom omhoog door je heupen naar voren te duwen en je billen aan te spannen.'],f:['Ronde rug','Gewicht ver van je lichaam','Overstrekken bovenaan']},
+bp:{n:'Liggend drukken',s:['Lig met je ogen onder de stang, voeten plat op de grond.','Trek je schouderbladen samen en omlaag.','Laat het gewicht gecontroleerd zakken naar je borst.','Druk krachtig terug omhoog tot je armen gestrekt zijn.'],f:['Billen die van de bank komen','Ellebogen 90° naar buiten','De stang laten stuiteren op je borst']},
+ip:{n:'Schuin drukken',s:['Zet de bank op 30–45°.','Trek je schouderbladen samen en omlaag.','Laat het gewicht zakken naar je bovenborst.','Druk omhoog tot je armen gestrekt zijn.'],f:['Bank te steil (dan wordt het een schouderoefening)','Ellebogen te ver naar buiten']},
+oh:{n:'Boven je hoofd drukken',s:['Sta stevig, voeten op heupbreedte, billen en buik aangespannen.','Start met het gewicht op schouderhoogte.','Druk recht omhoog en breng je hoofd onder het gewicht door.','Laat gecontroleerd terug zakken naar je schouders.'],f:['Hol trekken met je onderrug','Het gewicht voor je uit drukken']},
+row:{n:'Roeien',s:['Buig vanuit je heupen tot je romp ±45° staat, rug recht.','Laat je armen hangen onder je schouders.','Trek je ellebogen naar achteren, langs je lichaam.','Knijp je schouderbladen samen en laat gecontroleerd zakken.'],f:['Rukken met je hele lichaam','Ronde rug','Schouders naar je oren trekken']},
+pu:{n:'Verticaal trekken',s:['Pak de stang iets breder dan schouderbreedte.','Begin met gestrekte armen en span je buik aan.','Trek je ellebogen naar beneden en je borst naar de stang.','Laat jezelf gecontroleerd zakken tot je armen gestrekt zijn.'],f:['Zwaaien of schoppen','Halve herhalingen']},
+cu:{n:'Curl',s:['Sta rechtop met het gewicht in je handen, armen gestrekt.','Hou je ellebogen vast tegen je zij.','Buig je armen en breng het gewicht naar je schouders.','Laat traag zakken tot je armen weer gestrekt zijn.'],f:['Zwaaien met je rug','Ellebogen naar voren laten komen']},
+tr:{n:'Strekken (triceps)',s:['Hou je bovenarmen stil tegen je lichaam.','Strek je arm volledig uit vanuit de elleboog.','Hou de spanning 1 tel vast.','Laat gecontroleerd terugkomen.'],f:['Meedrukken met je schouders','Ellebogen laten bewegen']},
+tro:{n:'Strekken boven je hoofd',s:['Breng het gewicht boven of achter je hoofd.','Je ellebogen wijzen naar voren/omhoog en blijven stil.','Laat het gewicht zakken door je ellebogen te buigen.','Strek je armen weer volledig uit.'],f:['Ellebogen die uitwaaieren','Holle rug']},
+lu:{n:'Lunge',s:['Sta rechtop met je voeten op heupbreedte.','Zet een grote stap (of gebruik een bank achter je).','Zak tot je achterste knie bijna de grond raakt.','Duw je op via de hiel van je voorste voet.'],f:['Voorste knie die naar binnen valt','Te kleine stap']},
+pp:{n:'Push-up',s:['Handen iets breder dan schouderbreedte, lichaam in een rechte lijn.','Span je buik en billen aan.','Laat je borst zakken tot net boven de grond, ellebogen ±45°.','Duw jezelf terug omhoog.'],f:['Doorzakkende heupen','Hoofd naar voren steken']},
+ra:{n:'Heffen',s:['Sta rechtop met een lichte buiging in je ellebogen.','Til het gewicht tot schouderhoogte.','Hou 1 tel vast bovenaan.','Laat traag zakken.'],f:['Zwaaien met je lichaam','Te zwaar gewicht']},
+cr:{n:'Buikspieren',s:['Lig op je rug, onderrug tegen de grond.','Span je buik aan voor je beweegt.','Krul gecontroleerd op en adem uit.','Rol traag terug.'],f:['Trekken aan je nek','Te snel bewegen']},
+lp:{n:'Leg press',s:['Ga zitten met je rug en billen tegen het kussen.','Voeten op schouderbreedte op het platform.','Laat het platform zakken tot je knieën ±90° gebogen zijn.','Duw terug zonder je knieën op slot te zetten.'],f:['Billen die loskomen','Knieën op slot']},
+le:{n:'Machine (zittend)',s:['Stel de stoel zo in dat je knie op het draaipunt zit.','Hou je vast aan de handgrepen.','Beweeg gecontroleerd tot het eindpunt.','Laat traag terugkomen.'],f:['Werken met momentum']},
+lc:{n:'Leg curl',s:['Lig of zit met het kussen net boven je enkels.','Hou je heupen stil op het kussen.','Buig je knieën en trek je hielen naar je billen.','Laat traag terugkomen.'],f:['Heupen optillen','Het gewicht laten vallen']},
+ca:{n:'Kuiten',s:['Sta met de bal van je voeten op een verhoging.','Zak met je hielen zo diep mogelijk.','Duw jezelf zo hoog mogelijk op je tenen.','Hou 1 tel vast bovenaan.'],f:['Halve herhalingen','Veren in plaats van gecontroleerd bewegen']},
+ht:{n:'Hip thrust',s:['Leg je bovenrug tegen een bank, voeten plat op de grond.','Het gewicht ligt op je heupen (gebruik een pad).','Duw je heupen omhoog tot je lichaam een rechte lijn vormt.','Knijp je billen samen en zak gecontroleerd.'],f:['Hol trekken met je onderrug','Voeten te ver of te dichtbij']},
+pl:{n:'Statisch houden',s:['Ellebogen onder je schouders.','Lichaam in een rechte lijn van hoofd tot hielen.','Span je buik en billen aan.','Blijf rustig ademen.'],f:['Doorzakkende heupen','Billen te hoog']},
+dp:{n:'Dips',s:['Steun met gestrekte armen.','Zak tot je bovenarmen ongeveer parallel zijn aan de grond.','Hou je schouders laag, weg van je oren.','Duw terug omhoog.'],f:['Te diep zakken met pijn in je schouder']},
+fl:{n:'Fly',s:['Start met de gewichten voor je borst.','Hou een lichte buiging in je ellebogen.','Open je armen in een brede boog tot je rek voelt.','Breng ze in dezelfde boog terug samen.'],f:['Armen helemaal strekken','Te zwaar gewicht']},
+sh:{n:'Shrug',s:['Sta rechtop met het gewicht in je handen.','Trek je schouders recht omhoog naar je oren.','Hou 1 tel vast.','Laat traag zakken.'],f:['Schouders rollen']},
+car:{n:'Dragen / lopen',s:['Pak het gewicht op met een rechte rug.','Sta rechtop, schouders laag en naar achteren.','Loop met korte, gecontroleerde stappen.','Zet het gewicht neer met een rechte rug.'],f:['Voorover hangen']},
+run:{n:'Lopen / conditie',s:['Warm 5 minuten rustig op.','Hou je schouders ontspannen en kijk vooruit.','Land onder je lichaam, niet ver voor je.','Bouw tempo en afstand geleidelijk op.'],f:['Te snel starten']},
+bike:{n:'Fietsen',s:['Stel het zadel in: lichte kniebuiging onderaan.','Hou je romp stabiel.','Trap rond, niet alleen duwen.','Kies een weerstand die je lang volhoudt.'],f:['Zadel te laag']},
+erg:{n:'Roeien',s:['Start met je benen, dan je romp, dan je armen.','Trek de hendel naar je onderste ribben.','Terug: armen, romp, dan benen.','Hou een rustig, krachtig ritme.'],f:['Te veel met je armen trekken']},
+sw:{n:'Swing',s:['Sta breed met de kettlebell voor je.','Hinge: zwaai de kettlebell tussen je benen.','Duw je heupen explosief naar voren.','Laat de kettlebell tot borsthoogte zweven.'],f:['Squatten in plaats van hingen','Optillen met je armen']},
+jump:{n:'Springen',s:['Sta op heupbreedte.','Zak kort en zwaai je armen naar achteren.','Spring explosief omhoog.','Land zacht met gebogen knieën.'],f:['Hard landen met gestrekte benen']},
+lr2:{n:'Hangend benen heffen',s:['Hang aan de stang met gestrekte armen.','Span je buik aan.','Til je benen gecontroleerd op.','Laat traag zakken zonder te zwaaien.'],f:['Zwaaien']}};
+
+/* ---------- animated figure ---------- */
+const S0={hd:[100,34],nk:[100,54],hp:[100,104],kn:[101,141],ft:[100,178],el:[100,80],ha:[102,104]};
+const LY={hd:[46,116],nk:[62,120],hp:[112,122],kn:[140,120],ft:[148,170]};
+const PU={hd:[102,50],nk:[100,64],hp:[100,112],kn:[100,146],ft:[98,176],el:[100,40],ha:[100,18]};
+const PP={a:{hd:[158,104],nk:[144,112],hp:[96,136],kn:[70,150],ft:[44,172],el:[146,140],ha:[146,170]},b:{hd:[160,144],nk:[144,150],hp:[96,160],kn:[70,166],ft:[44,172],el:[124,160],ha:[146,170]}};
+const P={
+sq:{a:{el:[88,70],ha:[97,56]},b:{hd:[118,66],nk:[110,84],hp:[76,126],kn:[110,138],ft:[100,178],el:[98,96],ha:[107,82]},pr:['bar@ha']},
+hg:{a:{el:[101,80],ha:[103,106]},b:{hd:[138,80],nk:[124,92],hp:[80,112],kn:[108,142],ft:[100,178],el:[124,118],ha:[122,144]},pr:['bar@ha']},
+bp:{a:{...LY,el:[64,96],ha:[66,72]},b:{el:[54,118],ha:[64,100]},pr:['bench','bar@ha']},
+ip:{a:{hd:[56,86],nk:[66,100],hp:[100,128],kn:[130,124],ft:[140,170],el:[76,76],ha:[84,52]},b:{el:[56,100],ha:[72,84]},pr:['incline','bar@ha']},
+oh:{a:{el:[114,70],ha:[108,54]},b:{el:[104,32],ha:[102,8]},pr:['bar@ha']},
+row:{a:{hd:[140,74],nk:[126,84],hp:[82,104],kn:[104,140],ft:[100,178],el:[128,110],ha:[128,136]},b:{el:[100,96],ha:[116,112]},pr:['bar@ha']},
+pu:{a:PU,b:{hd:[104,12],nk:[100,32],hp:[100,80],kn:[100,114],ft:[98,146],el:[80,44],ha:[100,18]},pr:['pullbar']},
+cu:{a:{el:[101,80],ha:[104,106]},b:{ha:[120,66]},pr:['db@ha']},
+tr:{a:{el:[106,82],ha:[120,62]},b:{ha:[110,108]},pr:['cable@ha']},
+tro:{a:{el:[106,30],ha:[88,46]},b:{ha:[110,4]},pr:['db@ha']},
+lu:{a:{},b:{hd:[100,64],nk:[100,84],hp:[100,132],kn:[126,134],ft:[128,178],kn2:[92,172],ft2:[62,178],el:[100,110],ha:[102,132]},pr:['db@ha']},
+pp:{a:PP.a,b:PP.b,pr:[]},
+ra:{a:{el:[102,80],ha:[104,104]},b:{el:[124,62],ha:[148,58]},pr:['db@ha']},
+cr:{a:{hd:[56,166],nk:[72,170],hp:[118,170],kn:[138,140],ft:[160,176],el:[62,156],ha:[58,160]},b:{hd:[84,138],nk:[94,150],el:[82,142],ha:[76,140]},pr:[]},
+lp:{a:{hd:[60,92],nk:[70,106],hp:[100,140],kn:[110,104],ft:[140,106],el:[84,128],ha:[100,140]},b:{kn:[140,124],ft:[176,108]},pr:['lpseat','plat@ft']},
+le:{a:{hd:[80,60],nk:[82,78],hp:[86,128],kn:[122,128],ft:[124,170],el:[86,104],ha:[100,128]},b:{ft:[160,126]},pr:['seat']},
+lc:{a:{hd:[40,128],nk:[56,134],hp:[104,136],kn:[140,136],ft:[176,138],el:[60,150],ha:[44,150]},b:{ft:[150,100]},pr:['bench2']},
+ca:{a:{},b:{hd:[100,24],nk:[100,44],hp:[100,94],kn:[101,131],ft:[103,170],el:[100,70],ha:[102,94]},pr:[]},
+ht:{a:{hd:[52,118],nk:[64,124],hp:[104,166],kn:[136,136],ft:[146,178],el:[78,150],ha:[104,162]},b:{hp:[106,128],kn:[138,124],ha:[106,124],el:[84,130]},pr:['lowbench','bar@hp']},
+pl:{a:{hd:[158,140],nk:[146,146],hp:[98,152],kn:[70,160],ft:[44,172],el:[144,172],ha:[164,172]},b:{hp:[98,148]},pr:[]},
+dp:{a:{hd:[100,36],nk:[100,56],hp:[98,104],kn:[104,136],ft:[92,156],el:[98,80],ha:[100,100]},b:{hd:[104,62],nk:[100,82],hp:[96,128],kn:[102,160],ft:[90,176],el:[80,84]},pr:['dip']},
+fl:{a:{...LY,el:[64,92],ha:[66,66]},b:{el:[42,116],ha:[24,112]},pr:['bench','db@ha']},
+sh:{a:{},b:{hd:[100,26],nk:[100,46],el:[100,72],ha:[102,96]},pr:['bar@ha']},
+car:{a:{kn:[108,140],ft:[114,178],kn2:[94,140],ft2:[86,178]},b:{kn:[94,140],ft:[86,178],kn2:[108,140],ft2:[114,178]},pr:['db@ha']},
+run:{a:{hd:[108,34],nk:[106,54],hp:[100,102],kn:[122,124],ft:[114,156],kn2:[94,140],ft2:[74,164],el:[116,78],ha:[128,68],el2:[92,78],ha2:[96,100]},b:{kn:[94,140],ft:[74,164],kn2:[122,124],ft2:[114,156],el:[92,78],ha:[96,100],el2:[116,78],ha2:[128,68]},pr:[]},
+bike:{a:{hd:[100,52],nk:[98,70],hp:[84,112],el:[114,88],ha:[130,96],kn:[112,104],ft:[118,140],kn2:[104,126],ft2:[100,160]},b:{kn:[104,126],ft:[100,160],kn2:[112,104],ft2:[118,140]},pr:['bikef']},
+erg:{a:{hd:[126,88],nk:[118,104],hp:[100,150],kn:[126,118],ft:[150,160],el:[140,124],ha:[152,130]},b:{hd:[52,94],nk:[60,108],hp:[76,150],kn:[104,140],el:[74,126],ha:[90,124]},pr:['rail']},
+sw:{a:{hd:[136,82],nk:[122,92],hp:[80,112],kn:[106,142],ft:[100,178],el:[112,118],ha:[100,140]},b:{...S0,el:[124,60],ha:[148,58]},pr:['kb@ha']},
+jump:{a:{hd:[104,64],nk:[102,84],hp:[84,124],kn:[112,136],ft:[100,178],el:[92,104],ha:[80,116]},b:{hd:[100,12],nk:[100,32],hp:[100,82],kn:[101,119],ft:[100,156],el:[106,14],ha:[110,-6]},pr:[]},
+lr2:{a:PU,b:{kn:[136,110],ft:[172,108]},pr:['pullbar']}};
+function pose(o){const p={...S0,...o};p.kn2=p.kn2||p.kn;p.ft2=p.ft2||p.ft;p.el2=p.el2||p.el;p.ha2=p.ha2||p.ha;return p}
+const PC={};
+function figSVG(pk,e){
+ const d=P[pk]||P.sq;
+ if(!PC[pk])PC[pk]=[pose(d.a),pose({...d.a,...d.b})];
+ const [A,B]=PC[pk],q={};
+ for(const k in A)q[k]=[A[k][0]+(B[k][0]-A[k][0])*e,A[k][1]+(B[k][1]-A[k][1])*e];
+ const pt=(...ks)=>ks.map(k=>q[k][0].toFixed(1)+','+q[k][1].toFixed(1)).join(' ');
+ const pl=(pts,c='')=>`<polyline class="${c}" points="${pts}" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`;
+ const toe=(k,c='')=>`<line class="${c}" x1="${q[k][0]}" y1="${q[k][1]}" x2="${q[k][0]+11}" y2="${q[k][1]}" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>`;
+ let s=`<line class="gr" x1="14" y1="183" x2="186" y2="183"/>`,top='';
+ for(const pr of d.pr){
+  const [t,j]=pr.split('@'),c=j?q[j]:null;
+  if(t==='bench')s+=`<path class="eq" d="M28 132H142M40 134V180M130 134V180"/>`;
+  else if(t==='bench2')s+=`<path class="eq" d="M24 146H150M40 148V180M136 148V180"/>`;
+  else if(t==='lowbench')s+=`<path class="eq" d="M22 132H70M30 134V180M62 134V180"/>`;
+  else if(t==='incline')s+=`<path class="eq" d="M52 92L104 138H130M110 140V180M64 112V180"/>`;
+  else if(t==='pullbar'||t==='dip')s+=t==='pullbar'?`<path class="eq" d="M54 16H150M60 16V183M144 16V183"/>`:`<path class="eq" d="M74 104H132M80 104V180M126 104V180"/>`;
+  else if(t==='seat')s+=`<path class="eq" d="M62 136H112M72 70L78 136M88 138V180"/>`;
+  else if(t==='lpseat')s+=`<path class="eq" d="M48 86L96 148H120M100 150V180"/>`;
+  else if(t==='rail')s+=`<path class="eq" d="M34 160H176M40 162V180M170 162V180"/>`;
+  else if(t==='bikef')s+=`<path class="eq" d="M70 112H94M84 114L108 150L132 96M108 150V180M126 96H138"/><circle cx="108" cy="150" r="14" class="eq"/>`;
+  else if(t==='bar')top+=`<circle class="pl" cx="${c[0]}" cy="${c[1]}" r="17"/><circle cx="${c[0]}" cy="${c[1]}" r="4" fill="var(--bg)"/>`;
+  else if(t==='db')top+=`<rect class="pl" x="${c[0]-11}" y="${c[1]-6}" width="22" height="12" rx="4"/>`;
+  else if(t==='kb')top+=`<circle class="pl" cx="${c[0]}" cy="${c[1]+9}" r="10"/><path d="M${c[0]-6} ${c[1]+2}a6 6 0 0112 0" stroke="var(--red)" stroke-width="4" fill="none"/>`;
+  else if(t==='cable')s+=`<line x1="${c[0]}" y1="${c[1]}" x2="128" y2="-8" stroke="var(--mut)" stroke-width="2.5"/><path class="eq" d="M128 -8V183"/>`;
+  else if(t==='plat')top+=`<line x1="${c[0]+8}" y1="${c[1]-22}" x2="${c[0]+8}" y2="${c[1]+22}" stroke="var(--mut)" stroke-width="7" stroke-linecap="round"/>`;
+ }
+ s+=pl(pt('hp','kn2','ft2'),'bk')+toe('ft2','bk')+pl(pt('nk','el2','ha2'),'bk');
+ s+=pl(pt('nk','hp'))+`<circle cx="${q.hd[0]}" cy="${q.hd[1]}" r="12" fill="currentColor"/>`;
+ s+=pl(pt('hp','kn','ft'))+toe('ft')+pl(pt('nk','el','ha'))+top;
+ return s;
+}
+const fig=(pk,e=.5,cls='fig')=>`<svg class="${cls}" viewBox="0 -14 200 204" aria-hidden="true">${figSVG(pk,e)}</svg>`;
+let animRAF=0;
+function animate(){
+ cancelAnimationFrame(animRAF);
+ const els=[...document.querySelectorAll('svg[data-anim]')];if(!els.length)return;
+ const rm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ const t0=performance.now();
+ const tick=now=>{
+  for(const el of els){if(!el.isConnected)continue;const pk=el.dataset.anim,per=pk==='pl'?3000:pk==='run'||pk==='car'||pk==='bike'?1100:2400;
+   const ph=((now-t0)%per)/per,e=rm?.5:.5-.5*Math.cos(ph*2*Math.PI);el.innerHTML=figSVG(pk,e)}
+  if(!rm&&els.some(e=>e.isConnected))animRAF=requestAnimationFrame(tick);
+ };
+ animRAF=requestAnimationFrame(tick);
+}
+
+/* ---------- state ---------- */
+const st={mode:'loading',auth:'login',uid:null,items:new Map(),profiles:new Map(),follows:[],stats:new Map(),ok:{priv:false,prof:false},view:'home',stack:[],active:null,closed:null,lib:{q:'',m:'Alle'},hist:{m:0},fq:'',fres:[],email:''};
+const items=t=>[...st.items.values()].filter(d=>d&&d.t===t);
+const settings=()=>({unit:'kg',rest:90,awake:'1',...(st.items.get('settings')||{})});
+const U=()=>settings().unit;
+const KG2LB=2.20462;
+const toD=kg=>kg===''||kg==null?'':+(U()==='lb'?kg*KG2LB:kg).toFixed(2);
+const fromD=v=>v===''?'':(U()==='lb'?v/KG2LB:v);
+const wfmt=kg=>{const v=toD(kg);return v===''?'–':(+v.toFixed(1)).toLocaleString('nl-BE')+' '+U()};
+const volfmt=kg=>{const v=U()==='lb'?kg*KG2LB:kg;return v>=1e4?(v/1000).toFixed(1).replace('.',',')+'k':Math.round(v).toLocaleString('nl-BE')};
+const customEx=()=>items('x').map(x=>({id:x.id,n:x.n,m:x.m,e:x.e,p:x.p||'sq',k:x.k||'wr',t:x.tip||'',custom:true}));
+const allEx=()=>[...EXR,...customEx()];
+const EXM=()=>{const m=new Map();for(const e of allEx())m.set(e.id,e);return m};
+let exCache=null,exKey='';
+const ex=id=>{const k=st.items.size+':'+items('x').length;if(!exCache||exKey!==k){exCache=EXM();exKey=k}return exCache.get(id)||{id,n:'Onbekende oefening',m:'Overig',e:'',p:'sq',k:'wr',t:''}};
+
+/* ---------- storage ---------- */
+const queues={};
+function enqueue(key,fn){const p=(queues[key]||Promise.resolve()).then(fn,fn);queues[key]=p.catch(()=>{});return p}
+function fail(e){console.error(e);toast(navigator.onLine===false?'Geen internet: wijziging niet opgeslagen.':'Opslaan mislukt, probeer opnieuw.',4000)}
+/* Offline-wachtrij: elke wijziging wordt eerst op het toestel bewaard en verstuurd zodra er internet is. */
+let outbox={},flushing=false,flushFailed=false,cacheT=0;
+const kOB=()=>'ijzer.outbox.'+st.uid,kC=()=>'ijzer.cache.'+st.uid,kP=()=>'ijzer.prof.'+st.uid;
+function obLoad(){try{outbox=JSON.parse(localStorage.getItem(kOB())||'{}')}catch(e){outbox={}}}
+function obSave(){try{localStorage.setItem(kOB(),JSON.stringify(outbox))}catch(e){}}
+function cacheItems(){clearTimeout(cacheT);cacheT=setTimeout(()=>{try{localStorage.setItem(kC(),JSON.stringify([...st.items]))}catch(e){}},500)}
+function updateSync(){const n=Object.keys(outbox).length,el=$('#sync');if(!el)return;el.innerHTML=n&&(flushFailed||navigator.onLine===false)?`<span class="pill" role="status">Offline · ${n} ${n===1?'wijziging wacht':'wijzigingen wachten'}</span>`:''}
+async function flush(){
+ if(flushing||!st.uid)return;flushing=true;
+ try{for(const [id,o] of Object.entries(outbox)){
+  try{o.del?await api.deleteItem(id):await api.saveItem(id,o.data);flushFailed=false;if(outbox[id]===o){delete outbox[id];obSave()}}
+  catch(e){flushFailed=true;console.warn('sync',e);break}}}
+ finally{flushing=false;updateSync();if(!flushFailed&&Object.keys(outbox).length)setTimeout(flush,50)}
+}
+setInterval(()=>{if(Object.keys(outbox).length)flush()},15000);
+addEventListener('online',flush);addEventListener('offline',updateSync);
+async function save(id,data){st.items.set(id,data);outbox[id]={data};obSave();cacheItems();flush();return true}
+async function remove(id){st.items.delete(id);outbox[id]={del:true};obSave();cacheItems();flush();return true}
+
+/* ---------- analytics ---------- */
+const doneW=()=>items('w').filter(w=>w.end).sort((a,b)=>b.start-a.start);
+const e1=(w,r)=>!(w>0)||!(r>0)?0:r===1?w:w*(1+Math.min(r,12)/30);
+function setVol(s,k){return (k==='wr'||k==='r')&&s.w>0&&s.r>0?s.w*s.r:0}
+function wVol(w){let v=0;for(const x of w.ex)for(const s of x.sets)v+=setVol(s,ex(x.id).k);return v}
+function wSets(w){return w.ex.reduce((a,x)=>a+x.sets.length,0)}
+function bests(id,skipWid){
+ const b={w:0,wr:0,e1:0,r:0,vol:0,s:0,d:0,n:0,date:0};
+ const add=(s,date)=>{const w=+s.w||0,r=+s.r||0;b.n++;
+  if(w>b.w||(w===b.w&&r>b.wr)){if(w>0){b.w=w;b.wr=r;b.date=date}}
+  const e=e1(w,r);if(e>b.e1)b.e1=e;if(r>b.r)b.r=r;if(w*r>b.vol)b.vol=w*r;if((+s.s||0)>b.s)b.s=+s.s;if((+s.d||0)>b.d)b.d=+s.d};
+ for(const w of doneW()){if(w.id===skipWid)continue;for(const x of w.ex)if(x.id===id)for(const s of x.sets)add(s,w.start)}
+ for(const p of items('p'))if(p.ex===id)add(p,p.date);
+ return b;
+}
+function exHistory(id){
+ const out=[];
+ for(const w of doneW())for(const x of w.ex)if(x.id===id&&x.sets.length)out.push({wid:w.id,date:w.start,sets:x.sets});
+ for(const p of items('p'))if(p.ex===id)out.push({pid:p.id,date:p.date,sets:[p],manual:true});
+ return out.sort((a,b)=>b.date-a.date);
+}
+function prevSets(id){for(const w of doneW())for(const x of w.ex)if(x.id===id&&x.sets.length)return x.sets;return []}
+function prList(){
+ const ids=new Set();for(const w of doneW())for(const x of w.ex)ids.add(x.id);for(const p of items('p'))ids.add(p.ex);
+ return [...ids].map(id=>({id,b:bests(id)})).filter(o=>o.b.n);
+}
+function streak(ws){
+ const set=new Set(ws.map(w=>weekStart(w.start)));let wk=weekStart(Date.now());
+ if(!set.has(wk))wk-=7*DAY;let n=0;
+ while(set.has(wk)){n++;wk=weekStart(wk-3*DAY)}
+ return n;
+}
+function weeksCounts(ws,n=8){
+ const cur=weekStart(Date.now()),out=[];
+ for(let i=n-1;i>=0;i--){const s=weekStart(cur-i*7*DAY+3*DAY);out.push({s,c:ws.filter(w=>weekStart(w.start)===s).length})}
+ return out;
+}
+function buildStats(){
+ const ws=doneW(),prs={};
+ for(const {id,b} of prList()){const o={w:b.w,r:b.wr,e:Math.round(b.e1*10)/10,R:b.r,s:b.s,d:b.d};if(id[0]==='x'&&!EXR.some(e=>e.id===id))o.n=ex(id).n;prs[id]=o}
+ const now=new Date(),ms=new Date(now.getFullYear(),now.getMonth(),1).getTime();
+ return {uid:st.uid,upd:Date.now(),total:ws.length,vol:Math.round(ws.reduce((a,w)=>a+wVol(w),0)),streak:streak(ws),month:ws.filter(w=>w.start>=ms).length,weeks:weeksCounts(ws,8).map(x=>x.c),
+  last:ws.slice(0,8).map(w=>({n:w.name,d:w.start,dur:Math.round((w.end-w.start)/1000),vol:Math.round(wVol(w)),sets:wSets(w),ex:w.ex.slice(0,6).map(x=>[x.id,x.sets.length,ex(x.id).n])})),prs};
+}
+let lastStats='';
+async function pushStats(){
+ if(st.mode!=='cloud'||!myProfile())return;
+ const s=buildStats(),k=JSON.stringify({...s,upd:0});if(k===lastStats)return;lastStats=k;
+ try{await api.putStats(s);st.stats.set(st.uid,s)}catch(e){lastStats='';fail(e)}
+}
+
+/* ---------- ui primitives ---------- */
+let toastT=0;
+function toast(msg,ms=2600){const el=$('#toast');el.innerHTML=`<div class="toast" role="status">${esc(msg)}</div>`;clearTimeout(toastT);toastT=setTimeout(()=>el.innerHTML='',ms)}
+let modalCb=null;
+function modal(html,cb){if(!$('#modal').innerHTML)try{history.pushState({ij:'m'},'')}catch(e){}$('#modal').innerHTML=`<div class="mod" data-a="modbg"><div role="dialog" aria-modal="true">${html}</div></div>`;modalCb=cb||null;const f=$('#modal input,#modal select');if(f)setTimeout(()=>f.focus(),50)}
+function closeModal(fromPop){if(!$('#modal').innerHTML)return;$('#modal').innerHTML='';modalCb=null;if(!fromPop&&history.state&&history.state.ij==='m'){skipPop++;history.back()}}
+function confirmBox(title,msg,ok,fn,danger=true){modal(`<h2>${esc(title)}</h2><p class="mut">${esc(msg)}</p><div class="row" style="margin-top:16px"><button class="btn" data-a="mclose">Annuleren</button><button class="btn ${danger?'p':'b'}" data-a="mok">${esc(ok)}</button></div>`,fn)}
+const top=(title,back=true,right='')=>`<div class="top">${back?`<button class="ib" data-a="back" aria-label="Terug">${ic('back')}</button>`:''}<h2>${esc(title)}</h2>${right}</div>`;
+const COLORS=['#d9302a','#1f5fd1','#1d9a52','#b8860b','#7a3fd1','#0f8a8a','#c2410c'];
+const avColor=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
+const av=p=>`<div class="av" style="background:${avColor(p?.uid||p?.handle||'x')}">${esc(((p?.name||p?.handle||'?')[0]||'?').toUpperCase())}</div>`;
+const myProfile=()=>st.profiles.get(st.uid);
+
+/* ---------- render ---------- */
+function render(){
+ const main=$('#main');
+ if(st.mode==='loading'){return}
+ if(st.mode==='auth'){$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vAuth();animate();return}
+ if(st.mode==='cloud'&&(!st.ok.priv||!st.ok.prof)){main.innerHTML=`<div class="wrap" style="padding-top:38vh;text-align:center"><h1>IJZER</h1><p class="mut">Je gegevens worden geladen…</p></div>`;return}
+ if(st.mode==='cloud'&&!myProfile()){$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vOnboard();animate();return}
+ const pg=st.stack[st.stack.length-1];
+ main.innerHTML=pg?vPage(pg):({home:vHome,hist:vHist,lib:vLib,friends:vFriends,me:vMe}[st.view])();
+ const nav=$('#nav');nav.hidden=!!(pg&&(pg.type==='workout'||pg.type==='pick'));
+ nav.innerHTML=`<div>${[['home','Home'],['hist','Historie'],['lib','Oefeningen'],['friends','Vrienden'],['me','Profiel']].map(([k,l])=>`<button class="${!pg&&st.view===k?'on':''}" data-a="tab" data-v="${k}" aria-label="${l}">${ic(k)}<span>${l}</span></button>`).join('')}</div>`;
+ renderFloat();updateSync();syncWake();
+ drawCharts();animate();
+}
+function renderFloat(){
+ const pg=st.stack[st.stack.length-1];
+ let h='';
+ if(rest.end&&Date.now()<rest.end)h+=`<div class="rest" role="timer"><span class="xs">Rust</span><b data-rest>${clock((rest.end-Date.now())/1000)}</b><button data-a="rest" data-d="-15">−15</button><button data-a="rest" data-d="15">+15</button><button data-a="rest" data-d="x">Stop</button><i class="bar" data-restbar style="width:${100*(rest.end-Date.now())/rest.total}%"></i></div>`;
+ else if(st.active&&!(pg&&pg.type==='workout'))h+=`<button class="abar" data-a="openw"><span class="t"><b>${esc(st.active.name||'Training')}</b><br><span class="xs" style="opacity:.75">Training bezig · <span data-elapsed></span></span></span>${ic('chev','style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2"')}</button>`;
+ $('#float').innerHTML=h;tickClock();
+}
+/* Terugknop van Android en de veeg-terug-beweging volgen de schermen in de app */
+let skipPop=0;
+function push(pg){st.stack.push(pg);try{history.pushState({ij:st.stack.length},'')}catch(e){}render();scrollTo(0,0)}
+function popPage(){if(history.state&&typeof history.state.ij==='number'){skipPop++;history.back()}st.stack.pop()}
+function back(){popPage();render()}
+addEventListener('popstate',()=>{if(skipPop){skipPop--;return}if($('#modal').innerHTML){closeModal(true);return}if(st.stack.length){st.stack.pop();render()}else if(st.view!=='home'&&st.mode==='cloud'){st.view='home';render()}});
+
+/* ---------- onboarding ---------- */
+const heroAuth=`<div class="hero" style="grid-template-columns:minmax(0,1fr) 150px;min-height:auto"><div><h1>IJZER</h1><p style="margin:6px 0 0;font-size:18px">Log je sets, breek je records en train samen met je vrienden.</p></div><svg class="fig" data-anim="sq" viewBox="0 -14 200 204" style="max-height:190px"></svg></div>`;
+const unameField=(v='')=>`<label class="l" for="au-u">Gebruikersnaam</label><input class="in" id="au-u" name="u" required minlength="3" maxlength="20" pattern="[a-z0-9_.]{3,20}" placeholder="bv. jonas_lifts" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(v)}"><p class="xs mut" style="margin:4px 0 0">3–20 tekens: kleine letters, cijfers, _ of . Hiermee vinden vrienden je.</p>`;
+function vAuth(){
+ const m=st.auth;
+ const sw=(t,l)=>`<button type="button" class="btn sm" style="background:none;color:var(--blue);padding:0" data-a="authmode" data-m="${t}">${l}</button>`;
+ let f='';
+ if(m==='login')f=`<form class="wrap" data-form="login"><h2 style="margin-top:20px">Inloggen</h2>
+  <label class="l" for="au-e">E-mail</label><input class="in" id="au-e" name="e" type="email" required autocomplete="email">
+  <label class="l" for="au-p">Wachtwoord</label><input class="in" id="au-p" name="p" type="password" required autocomplete="current-password">
+  <button class="btn p full" style="margin-top:20px">Inloggen</button>
+  <div class="row" style="margin-top:14px;justify-content:space-between">${sw('forgot','Wachtwoord vergeten?')}${sw('register','Nog geen account? Registreer')}</div></form>`;
+ else if(m==='register')f=`<form class="wrap" data-form="register"><h2 style="margin-top:20px">Account maken</h2>
+  <label class="l" for="au-e">E-mail</label><input class="in" id="au-e" name="e" type="email" required autocomplete="email">
+  <label class="l" for="au-p">Wachtwoord</label><input class="in" id="au-p" name="p" type="password" required minlength="8" autocomplete="new-password"><p class="xs mut" style="margin:4px 0 0">Minstens 8 tekens.</p>
+  ${unameField()}
+  <label class="l" for="au-n">Naam</label><input class="in" id="au-n" name="n" required maxlength="40" autocomplete="name">
+  <button class="btn p full" style="margin-top:20px">Account aanmaken</button>
+  <p class="xs mut">Je gebruikersnaam en naam zijn zichtbaar voor andere gebruikers. Je trainingen en records zien alleen jij en je vrienden.</p>
+  <div style="margin-top:10px">${sw('login','Al een account? Log in')}</div></form>`;
+ else if(m==='forgot')f=`<form class="wrap" data-form="forgot"><h2 style="margin-top:20px">Wachtwoord vergeten</h2><p class="mut sm">Je krijgt een e-mail met een link om een nieuw wachtwoord te kiezen.</p>
+  <label class="l" for="au-e">E-mail</label><input class="in" id="au-e" name="e" type="email" required autocomplete="email">
+  <button class="btn p full" style="margin-top:20px">Stuur link</button><div style="margin-top:14px">${sw('login','Terug naar inloggen')}</div></form>`;
+ else if(m==='newpw')f=`<form class="wrap" data-form="newpw"><h2 style="margin-top:20px">Nieuw wachtwoord</h2>
+  <label class="l" for="au-p">Nieuw wachtwoord</label><input class="in" id="au-p" name="p" type="password" required minlength="8" autocomplete="new-password">
+  <button class="btn p full" style="margin-top:20px">Opslaan</button>${st.uid?`<div style="margin-top:14px">${sw('back','Annuleren')}</div>`:''}</form>`;
+ else if(m==='confirm')f=`<div class="wrap"><h2 style="margin-top:20px">Check je mailbox</h2><p>We hebben een bevestigingslink gestuurd naar <b>${esc(st.authEmail||'je e-mailadres')}</b>. Klik erop en log daarna in.</p><button class="btn p full" data-a="authmode" data-m="login">Naar inloggen</button></div>`;
+ else if(m==='config')f=`<div class="wrap"><h2 style="margin-top:20px">Nog niet gekoppeld</h2><p class="mut">De Supabase-gegevens ontbreken. Zet <code>VITE_SUPABASE_URL</code> en <code>VITE_SUPABASE_ANON_KEY</code> in je <code>.env</code> (lokaal) of in Vercel bij Environment Variables, en deploy opnieuw.</p></div>`;
+ return heroAuth+f;
+}
+function vOnboard(){
+ return heroAuth+`<form class="wrap" data-form="onboard"><h2 style="margin-top:20px">Kies je gebruikersnaam</h2>${unameField()}
+ <label class="l" for="au-n">Naam</label><input class="in" id="au-n" name="n" required maxlength="40">
+ <button class="btn p full" style="margin-top:20px">Verder</button><button type="button" class="btn full" style="margin-top:10px" data-a="logout">Uitloggen</button></form>`;
+}
+
+/* ---------- home ---------- */
+const TEMPL=[
+ {name:'Full body A (beginner)',ex:[['squat',3,8],['bench',3,8],['brow',3,8],['ohp',2,10],['plank',3,0]]},
+ {name:'Full body B (beginner)',ex:[['dead',3,5],['idbp',3,10],['latpd',3,10],['lunge',3,10],['pushd',3,12]]},
+ {name:'Push',ex:[['bench',4,6],['idbp',3,10],['ohp',3,8],['latr',3,15],['pushd',3,12]]},
+ {name:'Pull',ex:[['dead',3,5],['pullup',3,8],['crow',3,10],['facepull',3,15],['dcurl',3,12]]},
+ {name:'Legs',ex:[['squat',4,6],['rdl',3,8],['lpress',3,12],['lcurl',3,12],['scalf',4,15]]}];
+function weeksHTML(arr){const mx=Math.max(1,...arr.map(x=>x.c));return `<div class="weeks">${arr.map(x=>`<div><b class="xs">${x.c||''}</b><i class="${x.c?'':'z'}" style="height:${x.c?Math.max(8,80*x.c/mx):3}%"></i><span>${new Date(x.s).getDate()}/${new Date(x.s).getMonth()+1}</span></div>`).join('')}</div>`}
+function wCard(w){
+ const names=w.ex.slice(0,4).map(x=>`${x.sets.length}× ${esc(ex(x.id).n)}`).join('<br>');
+ return `<button class="card" style="display:block;width:100%;text-align:start;color:inherit" data-a="wopen" data-id="${esc(w.id)}"><div class="row" style="align-items:flex-start"><div><h3>${esc(w.name||'Training')}</h3><span class="sm mut">${fmtD(w.start)} · ${dur((w.end-w.start)/1000)} · ${volfmt(wVol(w))} ${U()}</span></div>${(w.prs||[]).length?`<span class="badge" style="flex:none">${ic('trophy','style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2"')} ${w.prs.length} PR</span>`:''}</div><p class="sm" style="margin:8px 0 0">${names}${w.ex.length>4?`<br><span class="mut">+${w.ex.length-4} meer</span>`:''}</p></button>`;
+}
+function vHome(){
+ const p=myProfile(),ws=doneW(),sk=streak(ws),wk=weekStart(Date.now()),thisW=ws.filter(w=>w.start>=wk);
+ const h=new Date().getHours(),gr=h<6?'Goeienacht':h<12?'Goeiemorgen':h<18?'Goeiemiddag':'Goeienavond';
+ const rs=items('r').sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+ const recentPR=ws.flatMap(w=>(w.prs||[]).map(x=>({...x,d:w.start}))).slice(0,5);
+ return `<section class="hero"><div><p style="margin:0 0 4px;font-weight:600">${gr}, ${esc(p?.name||'')}</p><div class="big">${sk}</div><p style="margin:2px 0 16px;font-weight:600">${sk===1?'week':'weken'} op rij getraind</p>
+ <button class="btn w" data-a="startempty">${ic('play','style="fill:currentColor;stroke:none"')} Start training</button></div>
+ <svg class="fig" data-anim="${['sq','hg','bp','oh','pu'][new Date().getDay()%5]}" viewBox="0 -14 200 204"></svg></section>
+ <div class="wrap">${installCard()}<div class="tiles" style="margin-top:14px"><div class="tile"><b>${thisW.length}</b><span>trainingen deze week</span></div><div class="tile"><b>${volfmt(thisW.reduce((a,w)=>a+wVol(w),0))}</b><span>${U()} volume deze week</span></div><div class="tile"><b>${ws.length}</b><span>trainingen totaal</span></div></div>
+ <div class="sec"><h2>Mijn schema's</h2><button class="btn sm" data-a="newroutine">${ic('plus')} Nieuw</button></div>
+ ${rs.length?rs.map(r=>`<div class="card" style="display:flex;gap:12px;align-items:center"><button style="flex:1;background:none;border:0;padding:0;text-align:start" data-a="redit" data-id="${esc(r.id)}"><h3>${esc(r.name)}</h3><span class="sm mut">${r.ex.map(e=>esc(ex(e.id).n)).slice(0,4).join(' · ')}${r.ex.length>4?' …':''}</span></button><button class="btn p sm" data-a="rstart" data-id="${esc(r.id)}">Start</button></div>`).join(''):`<div class="card"><p style="margin:0 0 10px">Nog geen schema's. Begin met een voorbeeld:</p>${TEMPL.map((t,i)=>`<div class="li"><div class="t"><b>${esc(t.name)}</b><span class="xs mut">${t.ex.map(e=>esc(ex(e[0]).n)).join(' · ')}</span></div><button class="btn sm" data-a="tadd" data-i="${i}">Toevoegen</button></div>`).join('')}</div>`}
+ ${rs.length?`<details class="card"><summary style="font-weight:600;cursor:pointer">Voorbeeldschema's</summary>${TEMPL.map((t,i)=>`<div class="li"><div class="t"><b>${esc(t.name)}</b><span class="xs mut">${t.ex.map(e=>esc(ex(e[0]).n)).join(' · ')}</span></div><button class="btn sm" data-a="tadd" data-i="${i}">Toevoegen</button></div>`).join('')}</details>`:''}
+ <div class="sec"><h2>Laatste 8 weken</h2></div><div class="card">${weeksHTML(weeksCounts(ws))}</div>
+ ${recentPR.length?`<div class="sec"><h2>Recente records</h2></div><div class="card">${recentPR.map(x=>`<button class="li" data-a="exopen" data-id="${esc(x.id)}"><span class="ico">${ic('trophy','style="width:24px;height:24px;fill:none;stroke:var(--yel);stroke-width:2"')}</span><span class="t"><b>${esc(ex(x.id).n)}</b><span class="sm mut">${esc(x.txt)} · ${fmtD(x.d)}</span></span></button>`).join('')}</div>`:''}
+ <div class="sec"><h2>Recente trainingen</h2>${ws.length>3?`<button class="btn sm" data-a="tab" data-v="hist">Alles</button>`:''}</div>
+ ${ws.length?ws.slice(0,3).map(wCard).join(''):`<div class="empty card">Nog geen trainingen. Druk op <b>Start training</b> om je eerste te loggen.</div>`}</div>`;
+}
+
+/* ---------- history ---------- */
+function vHist(){
+ const ws=doneW(),now=new Date(),m=new Date(now.getFullYear(),now.getMonth()+st.hist.m,1);
+ const days=new Set(ws.map(w=>{const d=new Date(w.start);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()}));
+ const first=(m.getDay()+6)%7,n=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+ let cal=['ma','di','wo','do','vr','za','zo'].map(d=>`<span>${d}</span>`).join('')+'<b></b>'.repeat(first);
+ for(let d=1;d<=n;d++){const on=days.has(m.getFullYear()+'-'+m.getMonth()+'-'+d),td=st.hist.m===0&&d===now.getDate();cal+=`<b class="${on?'on':''} ${td?'td':''}">${d}</b>`}
+ const inM=ws.filter(w=>{const d=new Date(w.start);return d.getMonth()===m.getMonth()&&d.getFullYear()===m.getFullYear()}).length;
+ return top('Historie',false)+`<div class="wrap"><div class="card"><div class="row" style="margin-bottom:8px"><button class="ib" style="flex:none" data-a="calm" data-d="-1" aria-label="Vorige maand">${ic('back')}</button><div style="text-align:center"><h3>${m.toLocaleDateString('nl-BE',{month:'long',year:'numeric'})}</h3><span class="xs mut">${inM} ${inM===1?'training':'trainingen'}</span></div><button class="ib" style="flex:none" data-a="calm" data-d="1" aria-label="Volgende maand" ${st.hist.m>=0?'disabled':''}>${ic('chev')}</button></div><div class="cal">${cal}</div></div>
+ ${ws.length?ws.map(wCard).join(''):`<div class="empty">Hier verschijnen je afgeronde trainingen.</div>`}</div>`;
+}
+function vWorkoutDetail(pg){
+ const w=st.items.get(pg.id);if(!w)return top('Training')+`<div class="empty">Training niet gevonden.</div>`;
+ return top(w.name||'Training',true,`<button class="ib" data-a="wdel" data-id="${esc(w.id)}" aria-label="Verwijderen">${ic('trash')}</button>`)+`<div class="wrap"><p class="mut" style="margin:0">${fmtDL(w.start)} · ${new Date(w.start).toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'})}</p>
+ <div class="tiles" style="margin-top:12px"><div class="tile"><b>${dur((w.end-w.start)/1000)}</b><span>duur</span></div><div class="tile"><b>${volfmt(wVol(w))}</b><span>${U()} volume</span></div><div class="tile"><b>${wSets(w)}</b><span>sets</span></div></div>
+ ${(w.prs||[]).length?`<div class="card" style="border-color:var(--yel)"><h3>${ic('trophy','style="width:20px;height:20px;fill:none;stroke:var(--yel);stroke-width:2;vertical-align:-3px"')} Records</h3>${w.prs.map(x=>`<p class="sm" style="margin:6px 0 0"><b>${esc(ex(x.id).n)}</b>: ${esc(x.txt)}</p>`).join('')}</div>`:''}
+ ${w.notes?`<div class="card"><p style="margin:0;white-space:pre-wrap">${esc(w.notes)}</p></div>`:''}
+ ${w.ex.map(x=>{const e=ex(x.id);return `<div class="card"><button class="li" style="padding-top:0" data-a="exopen" data-id="${esc(x.id)}"><span class="ico">${fig(e.p)}</span><span class="t"><b>${esc(e.n)}</b><span class="xs mut">${esc(e.m)}</span></span></button>${x.sets.map((s,i)=>`<div class="row sm" style="padding:6px 4px;border-top:1px solid var(--line)"><span style="flex:none;width:28px;font-weight:800;color:${s.k==='w'?'var(--yel)':s.k==='d'?'var(--blue)':s.k==='f'?'var(--red)':'inherit'}">${s.k&&s.k!=='n'?s.k.toUpperCase():i+1}</span><span>${setTxt(s,e.k)}</span><span class="mut" style="text-align:end">${e.k==='wr'&&s.w>0&&s.r>0?'1RM ≈ '+wfmt(e1(s.w,s.r)):''}</span></div>`).join('')}${x.note?`<p class="sm mut" style="margin:6px 0 0">${esc(x.note)}</p>`:''}</div>`}).join('')}
+ <div class="grid2"><button class="btn b" data-a="wrepeat" data-id="${esc(w.id)}">Herhaal training</button><button class="btn" data-a="wtoroutine" data-id="${esc(w.id)}">Opslaan als schema</button></div></div>`;
+}
+function setTxt(s,k){
+ if(k==='t')return `${dur(+s.s||0)}${s.w>0?' · +'+wfmt(s.w):''}`;
+ if(k==='d')return `${(+s.d||0).toLocaleString('nl-BE')} km${s.s?' · '+dur(s.s):''}`;
+ if(k==='r')return `${+s.r||0} reps${s.w>0?' · +'+wfmt(s.w):''}`;
+ return `${wfmt(+s.w||0)} × ${+s.r||0}`;
+}
+
+/* ---------- library ---------- */
+function exRow(e,extra=''){const b=bests(e.id);return `<button class="li" data-a="exopen" data-id="${esc(e.id)}"><span class="ico">${fig(e.p)}</span><span class="t"><b>${esc(e.n)}</b><span class="xs mut">${esc(e.m)} · ${esc(e.e)}${e.custom?' · eigen':''}</span></span>${b.n&&e.k==='wr'&&b.w?`<span class="badge">${wfmt(b.w)}</span>`:''}${extra}</button>`}
+function filterEx(q,m){q=q.trim().toLowerCase();return allEx().filter(e=>(m==='Alle'||e.m===m||(m==='Mijn'&&e.custom))&&(!q||e.n.toLowerCase().includes(q)||e.m.toLowerCase().includes(q)||e.e.toLowerCase().includes(q)))}
+function chips(cur,act){return `<div class="chips">${['Alle',...(items('x').length?['Mijn']:[]),...MUSC].map(m=>`<button class="chip ${m===cur?'on':''}" data-a="${act}" data-m="${esc(m)}">${esc(m)}</button>`).join('')}</div>`}
+function vLib(){
+ return top('Oefeningen',false,`<button class="ib" data-a="newex" aria-label="Eigen oefening">${ic('plus')}</button>`)+`<div class="wrap"><input class="in" type="search" id="libq" data-in="libq" placeholder="Zoek ${allEx().length} oefeningen…" value="${esc(st.lib.q)}"></div>${chips(st.lib.m,'libm')}<div class="wrap" id="liblist">${libList()}</div>`;
+}
+function libList(){const l=filterEx(st.lib.q,st.lib.m);return l.length?`<div class="card" style="padding:4px 12px">${l.map(e=>exRow(e)).join('')}</div>`:`<div class="empty">Niets gevonden. <button class="btn sm" data-a="newex">Eigen oefening maken</button></div>`}
+function vExercise(pg){
+ const e=ex(pg.id),info=PI[e.p]||PI.sq,b=bests(e.id),h=exHistory(e.id);
+ const yt='https://www.youtube.com/results?search_query='+encodeURIComponent(e.n+' exercise proper form');
+ const pts=[];for(const x of [...h].reverse()){let m=0;for(const s of x.sets)m=Math.max(m,e.k==='wr'?e1(+s.w,+s.r):e.k==='r'?+s.r||0:e.k==='t'?+s.s||0:+s.d||0);if(m)pts.push([x.date,e.k==='wr'?+toD(m):m])}
+ const tiles=e.k==='wr'?[[wfmt(b.w),'zwaarste gewicht'+(b.wr?` (×${b.wr})`:'')],[wfmt(b.e1),'geschat 1RM'],[b.r||'–','meeste reps'],[b.vol?volfmt(b.vol)+' '+U():'–','beste set-volume']]:e.k==='r'?[[b.r||'–','meeste reps'],[b.w?'+'+wfmt(b.w):'–','meeste extra gewicht']]:e.k==='t'?[[b.s?dur(b.s):'–','langste tijd'],[b.n,'sets gelogd']]:[[b.d?b.d.toLocaleString('nl-BE')+' km':'–','langste afstand'],[b.s?dur(b.s):'–','langste tijd']];
+ return top(e.n)+`<div class="wrap"><div class="demo"><svg class="fig" data-anim="${esc(e.p)}" viewBox="0 -14 200 204" role="img" aria-label="Bewegende demo van ${esc(e.n)}"></svg></div>
+ <p class="sm mut" style="margin:10px 0 0">${esc(e.m)} · ${esc(e.e)} · ${esc(KINDS[e.k])}</p>
+ ${e.t?`<p style="font-size:18px;font-weight:600;margin:8px 0">${esc(e.t)}</p>`:''}
+ <a class="btn b full" style="text-decoration:none;margin-top:6px" href="${yt}" target="_blank" rel="noopener">${ic('video')} Bekijk video's van deze oefening</a>
+ <div class="sec"><h2>Zo doe je het</h2><span class="xs mut">${esc(info.n)}</span></div><ol class="steps">${info.s.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+ <p class="sm" style="margin:12px 0 0"><b>Let op:</b> ${info.f.map(esc).join(' · ')}</p>
+ <div class="sec"><h2>Jouw records</h2><button class="btn sm" data-a="praddex" data-id="${esc(e.id)}">${ic('plus')} PR invullen</button></div>
+ ${b.n?`<div class="prt">${tiles.map(([v,l])=>`<div class="tile"><b>${v}</b><span>${l}</span></div>`).join('')}</div>`:`<div class="card empty" style="padding:18px">Nog niets gelogd. Voeg de oefening toe aan een training of vul je PR in.</div>`}
+ ${pts.length>1?`<div class="sec"><h2>Progressie</h2><span class="xs mut">${e.k==='wr'?'geschat 1RM ('+U()+')':e.k==='r'?'max reps':e.k==='t'?'seconden':'km'}</span></div><div class="card"><svg class="lc" data-p="${esc(JSON.stringify(pts))}"></svg></div>`:''}
+ ${h.length?`<div class="sec"><h2>Geschiedenis</h2></div><div class="card">${h.slice(0,30).map(x=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row"><b class="sm">${fmtD(x.date)}${x.manual?' · handmatig':''}</b>${x.manual?`<button class="btn sm d" style="flex:none" data-a="prdel" data-id="${esc(x.pid)}">Verwijder</button>`:''}</div><span class="sm mut">${x.sets.map(s=>setTxt(s,e.k)).join(' · ')}</span></div>`).join('')}</div>`:''}
+ ${e.custom?`<button class="btn d full" style="margin-top:20px" data-a="exdel" data-id="${esc(e.id)}">Eigen oefening verwijderen</button>`:''}</div>`;
+}
+function vNewEx(){
+ return top('Eigen oefening')+`<form class="wrap" data-form="newex"><label class="l" for="nx-n">Naam</label><input class="in" id="nx-n" name="n" required maxlength="50">
+ <div class="grid2"><div><label class="l" for="nx-m">Spiergroep</label><select class="in" id="nx-m" name="m">${MUSC.map(m=>`<option>${m}</option>`).join('')}</select></div><div><label class="l" for="nx-e">Materiaal</label><select class="in" id="nx-e" name="e">${EQ.map(m=>`<option>${m}</option>`).join('')}</select></div></div>
+ <label class="l" for="nx-k">Wat log je?</label><select class="in" id="nx-k" name="k">${Object.entries(KINDS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+ <label class="l" for="nx-p">Bewegingstype (voor de demo)</label><select class="in" id="nx-p" name="p">${Object.entries(PI).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('')}</select>
+ <label class="l" for="nx-t">Tip (optioneel)</label><input class="in" id="nx-t" name="t" maxlength="140">
+ <button class="btn p full" style="margin-top:20px">Opslaan</button></form>`;
+}
+
+/* ---------- picker ---------- */
+function vPick(pg){
+ return `<div class="top"><button class="ib" data-a="back" aria-label="Sluiten">${ic('x')}</button><h2>Kies oefening${pg.multi?'en':''}</h2>${pg.multi?`<button class="btn p" data-a="pickdone" ${pg.sel.length?'':'disabled'}>Voeg ${pg.sel.length||''} toe</button>`:''}</div>
+ <div class="wrap"><input class="in" type="search" data-in="pickq" placeholder="Zoeken…" value="${esc(pg.q||'')}"></div>${chips(pg.m||'Alle','pickm')}<div class="wrap" id="picklist">${pickList(pg)}</div>`;
+}
+function pickList(pg){
+ const l=filterEx(pg.q||'',pg.m||'Alle');
+ if(!l.length)return `<div class="empty">Niets gevonden.</div>`;
+ return `<div class="card" style="padding:4px 12px">${l.map(e=>{const on=pg.sel.includes(e.id);return `<button class="li" data-a="picktog" data-id="${esc(e.id)}" aria-pressed="${on}" style="${on?'background:color-mix(in srgb,var(--blue) 12%,transparent)':''}"><span class="ico">${fig(e.p)}</span><span class="t"><b>${esc(e.n)}</b><span class="xs mut">${esc(e.m)} · ${esc(e.e)}</span></span>${on?`<span class="badge" style="background:var(--blue);color:#fff">${pg.multi?pg.sel.indexOf(e.id)+1:'✓'}</span>`:''}</button>`}).join('')}</div>`;
+}
+
+/* ---------- active workout ---------- */
+const newSet=()=>({w:'',r:'',s:'',d:'',k:'n',done:false});
+function startWorkout(name,exs){
+ if(st.active){toast('Er loopt al een training.');openW();return}
+ st.active={id:nid('w'),t:'w',name:name||defaultName(),start:Date.now(),notes:'',ex:exs||[]};
+ saveActiveNow();push({type:'workout'});
+}
+function defaultName(){const h=new Date().getHours();return h<12?'Ochtendtraining':h<17?'Middagtraining':'Avondtraining'}
+function openW(){if(st.active){st.stack=st.stack.filter(p=>p.type!=='workout');push({type:'workout'})}}
+let actT=0;
+function saveActive(){clearTimeout(actT);actT=setTimeout(saveActiveNow,700)}
+function saveActiveNow(){clearTimeout(actT);if(st.active)save('active',{...clone(st.active),t:'a'})}
+function phTxt(s,k,f){if(!s)return '';if(f==='w')return s.w===''||s.w==null?'':toD(s.w);if(f==='r')return s.r??'';if(f==='s')return s.s??'';if(f==='d')return s.d??'';return ''}
+function vWorkout(){
+ const A=st.active;if(!A)return top('Training')+`<div class="empty">Geen actieve training.</div>`;
+ return `<div class="top"><button class="ib" data-a="back" aria-label="Minimaliseren">${ic('back')}</button><div style="flex:1"><span class="timer" data-elapsed></span></div><button class="btn p" data-a="finish">Afronden</button></div>
+ <div class="wrap"><input class="in" style="font:700 24px 'Barlow Condensed',sans-serif;border:0;background:transparent;padding-left:0" data-f="name" value="${esc(A.name)}" aria-label="Naam van de training" maxlength="60">${'ontouchstart' in window?'<p class="xs mut" style="margin:0">Tik op het setnummer voor warm-up/drop/failure · veeg een set naar links om te verwijderen</p>':''}
+ ${A.ex.map((x,i)=>wkEx(x,i)).join('')||`<div class="empty card">Voeg je eerste oefening toe.</div>`}
+ <button class="btn b full" data-a="addex">${ic('plus')} Oefening toevoegen</button>
+ <label class="l" for="wnotes">Notities</label><textarea class="in" id="wnotes" data-f="notes" placeholder="Hoe voelde het?">${esc(A.notes||'')}</textarea>
+ <button class="btn d full" style="margin-top:20px" data-a="discard">Training annuleren</button></div>`;
+}
+function wkEx(x,i){
+ const e=ex(x.id),pv=prevSets(x.id),k=e.k;
+ const cols=k==='wr'?[U(),'reps']:k==='r'?['+'+U(),'reps']:k==='t'?['+'+U(),'sec']:['km','sec'];
+ const fs=k==='wr'||k==='r'?['w','r']:k==='t'?['w','s']:['d','s'];
+ let n=0;
+ return `<div class="wk"><div class="h"><button class="name" data-a="exopen" data-id="${esc(x.id)}">${esc(e.n)}</button><button class="ib" data-a="exmenu" data-e="${i}" aria-label="Opties">⋯</button></div>
+ ${x.note!=null&&x.note!==undefined&&x.showNote?`<div style="padding:0 12px 6px"><input class="in" data-f="xnote" data-e="${i}" value="${esc(x.note||'')}" placeholder="Notitie bij deze oefening"></div>`:''}
+ <div class="set hd"><span>SET</span><span>VORIGE</span><span style="text-align:center">${cols[0].toUpperCase()}</span><span style="text-align:center">${cols[1].toUpperCase()}</span><span></span></div>
+ ${x.sets.map((s,j)=>{const lab=s.k&&s.k!=='n'?s.k.toUpperCase():++n,p=pv[j];
+  return `<div class="set ${s.done?'done':''}" data-row="${i}-${j}"><button class="n ${s.k||'n'}" data-a="skind" data-e="${i}" data-s="${j}" aria-label="Settype">${lab}</button><span class="pv">${p?esc(setTxt(p,k)):x.tr?'doel '+x.tr:'–'}</span>${fs.map(f=>`<input inputmode="decimal" enterkeyhint="next" data-f="${f}" data-e="${i}" data-s="${j}" value="${f==='w'?esc(toD(s.w)):esc(s[f]??'')}" placeholder="${esc(f==='r'&&!p&&x.tr?x.tr:phTxt(p,k,f))}" aria-label="${f}">`).join('')}<button class="ok" data-a="sdone" data-e="${i}" data-s="${j}" aria-label="Set klaar"><svg viewBox="0 0 24 24"><path d="${IC.check}"/></svg></button></div>`}).join('')}
+ <div class="f"><button class="btn sm" data-a="addset" data-e="${i}">${ic('plus')} Set</button><button class="btn sm" data-a="delset" data-e="${i}" ${x.sets.length?'':'disabled'}>− Set</button></div></div>`;
+}
+function exMenu(i){
+ const x=st.active.ex[i];
+ modal(`<h2>${esc(ex(x.id).n)}</h2><div style="display:grid;gap:8px;margin-top:14px">
+ <button class="btn full" data-a="xnote" data-e="${i}">${ic('edit')} Notitie toevoegen</button>
+ <button class="btn full" data-a="xreplace" data-e="${i}">${ic('swap')} Vervang oefening</button>
+ <button class="btn full" data-a="xup" data-e="${i}" ${i?'':'disabled'}>Naar boven</button>
+ <button class="btn full" data-a="xdown" data-e="${i}" ${i<st.active.ex.length-1?'':'disabled'}>Naar beneden</button>
+ <button class="btn d full" data-a="xdel" data-e="${i}">${ic('trash')} Verwijder oefening</button>
+ <button class="btn full" data-a="mclose">Sluiten</button></div>`);
+}
+function fillFromPrev(i,j){
+ const x=st.active.ex[i],s=x.sets[j],k=ex(x.id).k,p=prevSets(x.id)[j];
+ const fs=k==='wr'||k==='r'?['w','r']:k==='t'?['w','s']:['d','s'];
+ for(const f of fs)if(s[f]===''||s[f]==null){if(p&&p[f]!==''&&p[f]!=null)s[f]=p[f];else if(f==='r'&&x.tr)s[f]=+x.tr;else if(j>0&&x.sets[j-1][f]!=='')s[f]=x.sets[j-1][f]}
+}
+function prTexts(w){
+ const out=[];
+ for(const x of w.ex){
+  const e=ex(x.id),prev=bests(x.id,w.id);if(!prev.n)continue;
+  const cur={w:0,wr:0,e1:0,r:0,s:0,d:0};
+  for(const s of x.sets){const W=+s.w||0,R=+s.r||0;if(W>cur.w||(W===cur.w&&R>cur.wr)){cur.w=W;cur.wr=R}cur.e1=Math.max(cur.e1,e1(W,R));cur.r=Math.max(cur.r,R);cur.s=Math.max(cur.s,+s.s||0);cur.d=Math.max(cur.d,+s.d||0)}
+  const t=[];
+  if(e.k==='wr'){if(cur.w>prev.w)t.push(`zwaarste: ${wfmt(cur.w)} × ${cur.wr}`);if(cur.e1>prev.e1+0.01)t.push(`1RM ≈ ${wfmt(cur.e1)}`)}
+  else if(e.k==='r'){if(cur.r>prev.r)t.push(`${cur.r} reps`);if(cur.w>prev.w)t.push(`+${wfmt(cur.w)}`)}
+  else if(e.k==='t'){if(cur.s>prev.s)t.push(dur(cur.s))}
+  else{if(cur.d>prev.d)t.push(cur.d+' km')}
+  if(t.length)out.push({id:x.id,txt:t.join(' · ')});
+ }
+ return out;
+}
+async function finish(){
+ const A=clone(st.active);A.end=Date.now();
+ for(const x of A.ex){x.sets=x.sets.filter(s=>{const k=ex(x.id).k;return s.done||(k==='wr'||k==='r'?s.r!=='':k==='t'?s.s!=='':s.d!=='')});for(const s of x.sets){for(const f of ['w','r','s','d'])s[f]=s[f]===''?'':+s[f];delete s.done}delete x.showNote}
+ A.ex=A.ex.filter(x=>x.sets.length);
+ if(!A.ex.length){toast('Geen ingevulde sets: vul minstens één set in of annuleer de training.');return}
+ A.prs=prTexts(A);A.t='w';
+ st.closed=st.active.id;st.active=null;rest.end=0;
+ await save(A.id,A);await remove('active');
+ st.stack=[{type:'summary',id:A.id}];render();scrollTo(0,0);
+ pushStats();
+}
+function vSummary(pg){
+ const w=st.items.get(pg.id);if(!w)return '';
+ return `<div class="hero" style="grid-template-columns:minmax(0,1fr) 120px;min-height:auto"><div><p style="margin:0;font-weight:600">Training klaar</p><h1>${esc(w.name)}</h1><p style="margin:8px 0 0">${dur((w.end-w.start)/1000)} · ${volfmt(wVol(w))} ${U()} · ${wSets(w)} sets</p></div><svg class="fig" data-anim="jump" viewBox="0 -14 200 204"></svg></div>
+ <div class="wrap">${w.prs.length?`<div class="sec"><h2>${w.prs.length} nieuw${w.prs.length>1?'e':''} record${w.prs.length>1?'s':''}</h2></div><div class="card" style="border-color:var(--yel)">${w.prs.map(x=>`<div class="li"><span class="ico">${ic('trophy','style="width:24px;height:24px;fill:none;stroke:var(--yel);stroke-width:2"')}</span><span class="t"><b>${esc(ex(x.id).n)}</b><span class="sm">${esc(x.txt)}</span></span></div>`).join('')}</div>`:`<p class="mut">Geen nieuwe records deze keer: consistentie wint.</p>`}
+ <p class="sm mut">Je vrienden zien deze training in je profiel.</p>
+ <div class="grid2" style="margin-top:14px"><button class="btn" data-a="wtoroutine" data-id="${esc(w.id)}">Opslaan als schema</button><button class="btn p" data-a="home">Klaar</button></div></div>`;
+}
+
+/* ---------- mobiel ---------- */
+const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let installEvt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;rerenderSoft()});
+addEventListener('appinstalled',()=>{installEvt=null;rerenderSoft()});
+function installCard(){
+ let off=false;try{off=localStorage.getItem('ijzer.noinstall')==='1'}catch(e){}
+ if(standalone()||off)return '';
+ const x=`<button class="ib" style="flex:none;background:none" data-a="noinstall" aria-label="Verbergen">${ic('x')}</button>`;
+ if(installEvt)return `<div class="card" style="display:flex;gap:12px;align-items:center"><img src="/icons/icon-192.png" alt="" width="46" height="46" style="border-radius:12px"><div style="flex:1"><b>Zet IJZER op je beginscherm</b><br><span class="sm mut">Opent schermvullend, werkt ook offline.</span></div><button class="btn p sm" data-a="install">Installeer</button>${x}</div>`;
+ if(isIOS)return `<div class="card" style="display:flex;gap:12px;align-items:center"><img src="/icons/icon-192.png" alt="" width="46" height="46" style="border-radius:12px"><div style="flex:1"><b>Zet IJZER op je beginscherm</b><br><span class="sm mut">Tik in Safari op <b>Deel</b> <svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg> en kies <b>Zet op beginscherm</b>.</span></div>${x}</div>`;
+ return '';
+}
+/* Scherm blijft aan tijdens een training */
+let wl=null;
+function syncWake(){
+ const want=!!st.active&&settings().awake!=='0'&&document.visibilityState==='visible';
+ if(want&&!wl&&'wakeLock' in navigator){wl='pending';navigator.wakeLock.request('screen').then(l=>{wl=l;l.addEventListener('release',()=>{wl=null})}).catch(()=>{wl=null})}
+ else if(!want&&wl&&wl!=='pending'){wl.release().catch(()=>{});wl=null}
+}
+document.addEventListener('visibilitychange',()=>{syncWake();if(document.visibilityState==='visible'&&st.mode==='cloud'&&st.uid){tickClock();flush();refreshFriends().then(rerenderSoft)}else if(st.active)saveActiveNow()});
+/* Veeg een set naar links om hem te verwijderen */
+let swp=null;
+document.addEventListener('touchstart',e=>{const r=e.target.closest('.set[data-row]');if(!r||e.touches.length>1)return;swp={r,x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,lock:null}},{passive:true});
+document.addEventListener('touchmove',e=>{if(!swp)return;const t=e.touches[0],dx=t.clientX-swp.x,dy=t.clientY-swp.y;
+ if(swp.lock===null&&(Math.abs(dx)>10||Math.abs(dy)>10))swp.lock=Math.abs(dx)>Math.abs(dy)*1.3;
+ if(swp.lock){swp.dx=Math.min(0,dx);swp.r.classList.add('sw');swp.r.style.transform=`translateX(${swp.dx}px)`;const k=swp.dx<-90;if(k!==swp.r.classList.contains('kill')){swp.r.classList.toggle('kill',k);if(k)buzz(10)}}},{passive:true});
+document.addEventListener('touchend',()=>{if(!swp)return;const {r,dx}=swp;swp=null;r.classList.remove('sw');r.style.transform='';
+ if(dx<-90&&st.active){const [i,j]=r.dataset.row.split('-').map(Number);const x=st.active.ex[i];if(x&&x.sets[j]){x.sets.splice(j,1);saveActive();render();buzz(20);toast('Set verwijderd')}}else r.classList.remove('kill')});
+document.addEventListener('touchcancel',()=>{if(swp){swp.r.style.transform='';swp.r.classList.remove('sw','kill');swp=null}});
+if('serviceWorker' in navigator&&import.meta.env.PROD)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+
+/* ---------- rest timer ---------- */
+const rest={end:0,total:0};let actx=null;
+function startRest(){const r=settings().rest;if(!r)return;rest.total=r*1000;rest.end=Date.now()+rest.total;renderFloat()}
+function beep(){try{if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.2;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.25);setTimeout(()=>{const o2=actx.createOscillator();o2.frequency.value=1175;o2.connect(g);o2.start();o2.stop(actx.currentTime+.3)},300)}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+function tickClock(){
+ if(st.active)document.querySelectorAll('[data-elapsed]').forEach(el=>el.textContent=clock((Date.now()-st.active.start)/1000));
+ if(rest.end){const left=rest.end-Date.now();if(left<=0){rest.end=0;beep();toast('Rust voorbij — volgende set!');renderFloat()}else{const b=$('[data-rest]');if(b)b.textContent=clock(left/1000);const br=$('[data-restbar]');if(br)br.style.width=100*left/rest.total+'%'}}
+}
+setInterval(tickClock,500);
+
+/* ---------- routines ---------- */
+function vRoutine(pg){
+ const r=pg.r;
+ return top(r.id&&st.items.has(r.id)?'Schema bewerken':'Nieuw schema',true,r.id&&st.items.has(r.id)?`<button class="ib" data-a="rdel" aria-label="Verwijderen">${ic('trash')}</button>`:'')+`<div class="wrap"><label class="l" for="rn">Naam</label><input class="in" id="rn" data-f="rname" value="${esc(r.name)}" maxlength="50" placeholder="bv. Push dag">
+ <div class="sec"><h2>Oefeningen</h2></div>
+ ${r.ex.map((x,i)=>`<div class="card" style="padding:10px 12px"><div class="row"><span class="ico" style="flex:none">${fig(ex(x.id).p)}</span><b>${esc(ex(x.id).n)}</b><button class="ib" style="flex:none" data-a="rxdel" data-i="${i}" aria-label="Verwijder">${ic('x')}</button></div><div class="grid2" style="margin-top:8px"><label class="sm">Sets<input class="in" inputmode="numeric" data-f="rsets" data-i="${i}" value="${esc(x.n)}"></label><label class="sm">${ex(x.id).k==='wr'||ex(x.id).k==='r'?'Doel reps':'Doel (optioneel)'}<input class="in" inputmode="numeric" data-f="rreps" data-i="${i}" value="${esc(x.r||'')}"></label></div></div>`).join('')||`<div class="empty card">Nog geen oefeningen.</div>`}
+ <button class="btn b full" data-a="raddex">${ic('plus')} Oefening toevoegen</button>
+ <div class="grid2" style="margin-top:20px"><button class="btn" data-a="rsave">Opslaan</button><button class="btn p" data-a="rsavestart">Opslaan & starten</button></div></div>`;
+}
+function routineToActive(r){return r.ex.map(e=>({id:e.id,tr:e.r?String(e.r):'',sets:Array.from({length:Math.max(1,Math.min(20,+e.n||3))},newSet)}))}
+
+/* ---------- friends ---------- */
+const myList=()=>st.follows.filter(r=>r.follower===st.uid).map(r=>r.followee);
+const followers=()=>st.follows.filter(r=>r.followee===st.uid).map(r=>r.follower);
+function rel(){
+ const mine=myList();
+ const fol=followers(),mutual=mine.filter(f=>fol.includes(f)),sent=mine.filter(f=>!fol.includes(f));
+ const inc=fol.filter(f=>!mine.includes(f));
+ return {mutual,sent,inc};
+}
+const big3=s=>['squat','bench','dead'].reduce((a,k)=>a+(s?.prs?.[k]?.e||0),0);
+function vFriends(){
+ const me=myProfile(),{mutual,sent,inc}=rel(),q=st.fq.trim().toLowerCase().replace(/^@/,'');
+ const res=q.length>=2?st.fres:[];
+ const board=[st.uid,...mutual].map(u=>({u,p:st.profiles.get(u),s:st.stats.get(u)})).filter(x=>x.p);
+ const byMonth=[...board].sort((a,b)=>(b.s?.month||0)-(a.s?.month||0)),byB3=[...board].sort((a,b)=>big3(b.s)-big3(a.s));
+ const prow=(p,btn)=>`<div class="li">${av(p)}<button class="t" style="background:none;border:0;text-align:start;padding:0" data-a="fopen" data-id="${esc(p.uid)}"><b>${esc(p.name)}</b><span class="xs mut">@${esc(p.handle)}</span></button>${btn}</div>`;
+ return top('Vrienden',false)+`<div class="wrap"><div class="card" style="display:flex;gap:12px;align-items:center">${av(me)}<div style="flex:1"><b>Jouw gebruikersnaam</b><br><span class="mut">@${esc(me.handle)}</span></div><button class="btn sm" data-a="copyhandle">Kopieer</button></div>
+ <label class="l" for="fq">Vrienden zoeken</label><input class="in" id="fq" type="search" data-in="fq" placeholder="Gebruikersnaam of naam" value="${esc(st.fq)}" autocapitalize="none">
+ <div id="fres">${fRes(res,mutual,sent,inc,prow,q)}</div>
+ ${inc.length?`<div class="sec"><h2>Verzoeken (${inc.length})</h2></div><div class="card">${inc.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>prow(p,`<span style="display:flex;gap:6px;flex:none"><button class="btn sm" data-a="fdecline" data-id="${esc(p.uid)}" aria-label="Weigeren">${ic('x')}</button><button class="btn p sm" data-a="fadd" data-id="${esc(p.uid)}">Accepteer</button></span>`)).join('')}</div>`:''}
+ <div class="sec"><h2>Vrienden</h2><span class="mut sm">${mutual.length}</span></div>
+ ${mutual.length?`<div class="card">${mutual.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>{const s=st.stats.get(p.uid);return prow(p,`<span class="sm mut" style="text-align:end">${s?.month||0} deze maand<br>${s?.streak||0} wk streak</span>`)}).join('')}</div>`:`<div class="card empty">Nog geen vrienden. Zoek op gebruikersnaam en stuur een verzoek.</div>`}
+ ${sent.length?`<div class="sec"><h3>Verstuurd</h3></div><div class="card">${sent.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>prow(p,`<button class="btn sm" data-a="fremove" data-id="${esc(p.uid)}">Intrekken</button>`)).join('')}</div>`:''}
+ ${mutual.length?`<div class="sec"><h2>Ranglijst</h2></div><div class="grid2"><div class="card" style="margin:0"><h3>Trainingen deze maand</h3>${byMonth.map((x,i)=>`<div class="row sm" style="padding:6px 0;border-bottom:1px solid var(--line)"><b style="flex:none;width:22px">${i+1}</b><span>${esc(x.p.name)}${x.u===st.uid?' (jij)':''}</span><b style="flex:none">${x.s?.month||0}</b></div>`).join('')}</div>
+ <div class="card" style="margin:0"><h3>Big 3 totaal</h3><p class="xs mut" style="margin:0">squat + bench + deadlift, geschat 1RM</p>${byB3.map((x,i)=>`<div class="row sm" style="padding:6px 0;border-bottom:1px solid var(--line)"><b style="flex:none;width:22px">${i+1}</b><span>${esc(x.p.name)}${x.u===st.uid?' (jij)':''}</span><b style="flex:none">${big3(x.s)?wfmt(big3(x.s)):'–'}</b></div>`).join('')}</div></div>`:''}
+ <p class="xs mut" style="margin-top:20px">Deel je gebruikersnaam zodat vrienden je kunnen vinden. Jullie zien elkaars statistieken zodra jullie elkaar allebei hebben toegevoegd.</p></div>`;
+}
+function fRes(res,mutual,sent,inc,prow,q){
+ if(q.length<2)return '';
+ if(!res.length)return `<p class="mut sm">Niemand gevonden met “${esc(q)}”.</p>`;
+ return `<div class="card">${res.map(p=>prow(p,mutual.includes(p.uid)?`<span class="badge">Vrienden</span>`:sent.includes(p.uid)?`<span class="xs mut">Verstuurd</span>`:`<button class="btn ${inc.includes(p.uid)?'p':'b'} sm" data-a="fadd" data-id="${esc(p.uid)}">${inc.includes(p.uid)?'Accepteer':'Toevoegen'}</button>`)).join('')}</div>`;
+}
+function vFriend(pg){
+ const p=st.profiles.get(pg.id),s=st.stats.get(pg.id),mine=buildStats();
+ if(!p)return top('Vriend')+`<div class="empty">Profiel niet gevonden.</div>`;
+ const {mutual}=rel(),isF=mutual.includes(p.uid);
+ const nm=(id,o)=>o?.n||ex(id).n;
+ const common=Object.keys(s?.prs||{}).filter(k=>mine.prs[k]&&ex(k).k==='wr'&&s.prs[k].w&&mine.prs[k].w);
+ const wk=s?.weeks||[],mx=Math.max(1,...wk);
+ return top('@'+p.handle)+`<div class="wrap"><div class="card" style="display:flex;gap:14px;align-items:center">${av(p)}<div><h2>${esc(p.name)}</h2><span class="sm mut">${esc(p.goal||'')}${p.bio?' · '+esc(p.bio):''}</span></div></div>
+ ${!isF?`<div class="card"><p style="margin:0 0 10px">Jullie zijn nog geen vrienden.</p><button class="btn b" data-a="fadd" data-id="${esc(p.uid)}">${myList().includes(p.uid)?'Verzoek verstuurd':'Vriendschapsverzoek sturen'}</button></div>`:''}
+ ${s?`<div class="tiles"><div class="tile"><b>${s.total}</b><span>trainingen</span></div><div class="tile"><b>${s.streak}</b><span>weken streak</span></div><div class="tile"><b>${s.month}</b><span>deze maand</span></div></div>
+ <div class="sec"><h2>Laatste 8 weken</h2></div><div class="card"><div class="weeks">${wk.map(c=>`<div><b class="xs">${c||''}</b><i class="${c?'':'z'}" style="height:${c?Math.max(8,80*c/mx):3}%;background:var(--blue)"></i></div>`).join('')}</div></div>
+ ${common.length?`<div class="sec"><h2>Jij vs ${esc(p.name)}</h2></div><div class="card"><table class="cmp"><thead><tr><th>Oefening</th><th>Jij</th><th>${esc(p.name)}</th></tr></thead><tbody>${common.map(k=>{const a=mine.prs[k].w,b=s.prs[k].w;return `<tr><td>${esc(nm(k,s.prs[k]))}</td><td class="${a>b?'win':''}">${wfmt(a)}</td><td class="${b>a?'win':''}">${wfmt(b)}</td></tr>`}).join('')}</tbody></table></div>`:''}
+ <div class="sec"><h2>Records</h2></div><div class="card">${Object.entries(s.prs||{}).length?Object.entries(s.prs).sort((a,b)=>(b[1].e||0)-(a[1].e||0)).map(([k,o])=>{const kd=ex(k).k;return `<div class="row sm" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(nm(k,o))}</span><b style="text-align:end">${kd==='wr'?wfmt(o.w)+' × '+(o.r||0):kd==='r'?(o.R||0)+' reps':kd==='t'?dur(o.s||0):(o.d||0)+' km'}</b></div>`}).join(''):'<p class="mut">Nog geen records.</p>'}</div>
+ <div class="sec"><h2>Recente trainingen</h2></div>${(s.last||[]).map(w=>`<div class="card"><h3>${esc(w.n)}</h3><span class="sm mut">${fmtD(w.d)} · ${dur(w.dur)} · ${volfmt(w.vol)} ${U()} · ${w.sets} sets</span><p class="sm" style="margin:6px 0 0">${(w.ex||[]).map(x=>`${+x[1]}× ${esc(x[2]||ex(x[0]).n)}`).join('<br>')}</p></div>`).join('')||'<p class="mut">Nog geen trainingen.</p>'}`:`<div class="empty card">${isF?esc(p.name)+' heeft nog geen trainingen gelogd.':'Statistieken zijn zichtbaar zodra jullie vrienden zijn.'}</div>`}
+ ${isF||myList().includes(p.uid)?`<button class="btn d full" style="margin-top:20px" data-a="fremove" data-id="${esc(p.uid)}">${isF?'Vriend verwijderen':'Verzoek intrekken'}</button>`:''}</div>`;
+}
+
+/* ---------- profile ---------- */
+function vMe(){
+ const p=myProfile(),ws=doneW(),prs=prList(),bw=items('b').sort((a,b)=>a.date-b.date),set=settings();
+ const since=Date.now()-30*DAY,mc={};for(const w of ws)if(w.start>=since)for(const x of w.ex){const m=ex(x.id).m;mc[m]=(mc[m]||0)+x.sets.length}
+ const mx=Math.max(1,...Object.values(mc));
+ const byM={};for(const o of prs){const m=ex(o.id).m;(byM[m]=byM[m]||[]).push(o)}
+ return top('Profiel',false,`<button class="ib" data-a="editprof" aria-label="Profiel bewerken">${ic('edit')}</button>`)+`<div class="wrap"><div class="card" style="display:flex;gap:14px;align-items:center">${av(p)}<div><h2>${esc(p.name)}</h2><span class="sm mut">@${esc(p.handle)} · ${esc(p.goal||'')}</span></div></div>
+ <div class="tiles"><div class="tile"><b>${ws.length}</b><span>trainingen</span></div><div class="tile"><b>${volfmt(ws.reduce((a,w)=>a+wVol(w),0))}</b><span>${U()} totaal</span></div><div class="tile"><b>${prs.length}</b><span>oefeningen met PR</span></div></div>
+ <div class="sec"><h2>Persoonlijke records</h2><button class="btn sm" data-a="pradd">${ic('plus')} PR invullen</button></div>
+ ${prs.length?Object.keys(byM).sort((a,b)=>MUSC.indexOf(a)-MUSC.indexOf(b)).map(m=>`<div class="card" style="padding:6px 14px"><p class="xs mut" style="margin:6px 0 0;font-weight:700">${esc(m)}</p>${byM[m].map(({id,b})=>{const e=ex(id);return `<button class="li" data-a="exopen" data-id="${esc(id)}"><span class="t"><b>${esc(e.n)}</b>${e.k==='wr'&&b.e1?`<span class="xs mut">1RM ≈ ${wfmt(b.e1)}</span>`:''}</span><b>${e.k==='wr'?wfmt(b.w)+' × '+b.wr:e.k==='r'?b.r+' reps':e.k==='t'?dur(b.s):b.d+' km'}</b></button>`}).join('')}</div>`).join(''):`<div class="card empty">Je records verschijnen hier automatisch zodra je traint. Je kan ook oude PR's invullen.</div>`}
+ <div class="sec"><h2>Spiergroepen</h2><span class="xs mut">sets, laatste 30 dagen</span></div><div class="card">${Object.keys(mc).length?Object.entries(mc).sort((a,b)=>b[1]-a[1]).map(([m,c])=>`<div class="mbar"><span>${esc(m)}</span><i style="width:${100*c/mx}%"></i><b>${c}</b></div>`).join(''):'<p class="mut" style="margin:0">Nog geen trainingen deze maand.</p>'}</div>
+ <div class="sec"><h2>Lichaamsgewicht</h2><button class="btn sm" data-a="bwadd">${ic('plus')} Weging</button></div><div class="card">${bw.length>1?`<svg class="lc" data-p="${esc(JSON.stringify(bw.map(b=>[b.date,+toD(b.kg)])))}"></svg>`:''}${bw.length?`<p style="margin:8px 0 0">Laatste: <b>${wfmt(bw[bw.length-1].kg)}</b> op ${fmtD(bw[bw.length-1].date)}${bw.length>1?` · ${(()=>{const d=+toD(bw[bw.length-1].kg)-+toD(bw[0].kg);return (d>0?'+':'')+d.toFixed(1)+' '+U()+' sinds start'})()}`:''}</p>`:'<p class="mut" style="margin:0">Hou je gewicht bij om je progressie te zien.</p>'}</div>
+ <div class="sec"><h2>Tools</h2></div><div class="grid2"><button class="btn" data-a="tool1rm">${ic('calc')} 1RM-calculator</button><button class="btn" data-a="toolplate">Schijvencalculator</button></div>
+ <div class="sec"><h2>Instellingen</h2></div><div class="card"><div class="grid2"><div><label class="l" for="s-u" style="margin-top:0">Eenheid</label><select class="in" id="s-u" data-set="unit"><option value="kg" ${set.unit==='kg'?'selected':''}>kg</option><option value="lb" ${set.unit==='lb'?'selected':''}>lb</option></select></div><div><label class="l" for="s-r" style="margin-top:0">Rusttimer</label><select class="in" id="s-r" data-set="rest">${[0,30,45,60,90,120,150,180,240,300].map(v=>`<option value="${v}" ${+set.rest===v?'selected':''}>${v?dur(v):'Uit'}</option>`).join('')}</select></div></div>
+ <label class="l" for="s-a">Scherm aan houden tijdens training</label><select class="in" id="s-a" data-set="awake"><option value="1" ${settings().awake!=='0'?'selected':''}>Aan</option><option value="0" ${settings().awake==='0'?'selected':''}>Uit</option></select>
+ ${!standalone()&&(installEvt||isIOS)?`<button class="btn b full" style="margin-top:14px" data-a="${installEvt?'install':'iosinstall'}">Zet op beginscherm</button>`:''}
+ <button class="btn full" style="margin-top:14px" data-a="export">Kopieer al mijn gegevens (JSON)</button></div>
+ <div class="sec"><h2>Account</h2></div><div class="card"><p class="sm mut" style="margin:0 0 12px">Ingelogd als ${esc(st.email||'')}</p><div class="grid2"><button class="btn" data-a="authmode" data-m="newpw">Wachtwoord wijzigen</button><button class="btn d" data-a="logout">Uitloggen</button></div></div>
+ <p class="xs mut">Je trainingen zijn privé. Je records en je 8 laatste trainingen zijn alleen zichtbaar voor je vrienden; je gebruikersnaam en naam voor iedereen die ingelogd is.</p></div>`;
+}
+function prForm(id){
+ const e=id?ex(id):null;
+ modal(`<form data-form="pr"><h2>PR invullen</h2>${e?`<p class="mut" style="margin:4px 0 0">${esc(e.n)}</p><input type="hidden" name="ex" value="${esc(id)}">`:`<label class="l" for="pr-ex">Oefening</label><select class="in" id="pr-ex" name="ex">${allEx().filter(x=>x.k==='wr').map(x=>`<option value="${esc(x.id)}">${esc(x.n)}</option>`).join('')}</select>`}
+ ${!e||e.k==='wr'||e.k==='r'?`<div class="grid2"><div><label class="l" for="pr-w">${e&&e.k==='r'?'Extra gewicht':'Gewicht'} (${U()})</label><input class="in" id="pr-w" name="w" inputmode="decimal" ${e&&e.k==='r'?'':'required'}></div><div><label class="l" for="pr-r">Reps</label><input class="in" id="pr-r" name="r" inputmode="numeric" required value="1"></div></div>`:e.k==='t'?`<label class="l" for="pr-s">Tijd (seconden)</label><input class="in" id="pr-s" name="s" inputmode="numeric" required>`:`<div class="grid2"><div><label class="l" for="pr-d">Afstand (km)</label><input class="in" id="pr-d" name="d" inputmode="decimal" required></div><div><label class="l" for="pr-s">Tijd (sec)</label><input class="in" id="pr-s" name="s" inputmode="numeric"></div></div>`}
+ <label class="l" for="pr-dt">Datum</label><input class="in" id="pr-dt" name="dt" type="date" value="${today()}" max="${today()}">
+ <div class="row" style="margin-top:18px"><button type="button" class="btn" data-a="mclose">Annuleren</button><button class="btn p">Opslaan</button></div></form>`);
+}
+
+/* ---------- tools ---------- */
+function tool1rm(){
+ modal(`<h2>1RM-calculator</h2><p class="mut sm">Schatting met de Epley-formule.</p><div class="grid2"><div><label class="l" for="t-w">Gewicht (${U()})</label><input class="in" id="t-w" inputmode="decimal" data-in="calc1"></div><div><label class="l" for="t-r">Reps</label><input class="in" id="t-r" inputmode="numeric" data-in="calc1"></div></div><div id="t-out" style="margin-top:14px"></div><button class="btn full" style="margin-top:14px" data-a="mclose">Sluiten</button>`);
+}
+function calc1(){
+ const w=num($('#t-w').value),r=num($('#t-r').value),o=$('#t-out');if(!(w>0&&r>0)){o.innerHTML='';return}
+ const m=e1(w,r);o.innerHTML=`<div class="tile"><b>${(+m.toFixed(1)).toLocaleString('nl-BE')} ${U()}</b><span>geschat 1RM</span></div><table class="cmp" style="margin-top:8px"><tbody>${[[95,2],[90,4],[85,6],[80,8],[75,10],[70,12],[60,15]].map(([p,rr])=>`<tr><td>${p}% · ±${rr} reps</td><td><b>${(+(m*p/100).toFixed(1)).toLocaleString('nl-BE')} ${U()}</b></td></tr>`).join('')}</tbody></table>`;
+}
+function toolPlate(){
+ modal(`<h2>Schijvencalculator</h2><div class="grid2"><div><label class="l" for="p-t">Doelgewicht (${U()})</label><input class="in" id="p-t" inputmode="decimal" data-in="calcp" value="${U()==='kg'?100:225}"></div><div><label class="l" for="p-b">Stang (${U()})</label><select class="in" id="p-b" data-in="calcp">${(U()==='kg'?[20,15,10]:[45,35,15]).map(v=>`<option>${v}</option>`).join('')}</select></div></div><div id="p-out"></div><button class="btn full" style="margin-top:10px" data-a="mclose">Sluiten</button>`);calcp();
+}
+function calcp(){
+ const t=num($('#p-t').value),b=+$('#p-b').value,o=$('#p-out');
+ const pl=U()==='kg'?[[25,'#d9302a',150],[20,'#1f5fd1',150],[15,'#f2c40f',130],[10,'#1d9a52',110],[5,'#e8e8e8',80],[2.5,'#15171a',60],[1.25,'#9aa1ab',50]]:[[45,'#1f5fd1',150],[35,'#f2c40f',130],[25,'#1d9a52',110],[10,'#e8e8e8',80],[5,'#15171a',60],[2.5,'#9aa1ab',50]];
+ if(!(t>b)){o.innerHTML=`<p class="mut">Vul een gewicht hoger dan de stang in.</p>`;return}
+ let side=(t-b)/2;const use=[];for(const [w,c,h] of pl){while(side>=w-1e-9){use.push([w,c,h]);side-=w}}
+ o.innerHTML=`<div class="plates" aria-label="Schijven per kant">${[...use].reverse().map(([w,c,h])=>`<i style="height:${h}px;background:${c};border:1px solid var(--line)"></i>`).join('')}<span class="bar"></span>${use.map(([w,c,h])=>`<i style="height:${h}px;background:${c};border:1px solid var(--line)"></i>`).join('')}</div><p style="text-align:center;margin:0"><b>Per kant:</b> ${use.length?use.map(u=>u[0]).join(' + ').replace(/\./g,','):'geen'} ${U()}${side>0.01?`<br><span class="mut sm">${(+side.toFixed(2)+'').replace('.',',')} ${U()} per kant kan niet met standaardschijven</span>`:''}</p>`;
+}
+
+/* ---------- charts ---------- */
+function drawCharts(){document.querySelectorAll('svg.lc').forEach(svg=>{if(!svg._ro){svg._ro=new ResizeObserver(()=>drawLine(svg));svg._ro.observe(svg)}drawLine(svg)})}
+function drawLine(svg){
+ let pts;try{pts=JSON.parse(svg.dataset.p)}catch(e){return}
+ const W=svg.clientWidth||300,H=170,pad={l:40,r:10,t:12,b:24};if(pts.length<2)return;
+ const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs)||x0+1;let y0=Math.min(...ys),y1=Math.max(...ys);if(y0===y1){y0-=1;y1+=1}const yr=(y1-y0)*.1;y0-=yr;y1+=yr;
+ const X=x=>pad.l+(W-pad.l-pad.r)*((x-x0)/((x1-x0)||1)),Y=y=>pad.t+(H-pad.t-pad.b)*(1-(y-y0)/(y1-y0));
+ const ticks=[y0+yr,(y0+y1)/2,y1-yr];
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ svg.innerHTML=ticks.map(t=>`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${pad.l-6}" y="${Y(t)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${Math.round(t)}</text>`).join('')+
+ `<polyline points="${pts.map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="none" stroke="var(--red)" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`+pts.map(p=>`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="3.5" fill="var(--red)"/>`).join('')+
+ `<text x="${pad.l}" y="${H-6}" font-size="11" fill="var(--mut)">${esc(fmtD(x0))}</text><text x="${W-pad.r}" y="${H-6}" font-size="11" fill="var(--mut)" text-anchor="end">${esc(fmtD(x1))}</text>`;
+}
+
+/* ---------- page dispatch ---------- */
+function vPage(pg){return ({workout:vWorkout,exercise:vExercise,pick:vPick,routine:vRoutine,wdetail:vWorkoutDetail,summary:vSummary,newex:vNewEx,friend:vFriend})[pg.type](pg)}
+
+/* ---------- events ---------- */
+document.addEventListener('click',async ev=>{
+ const el=ev.target.closest('[data-a]');if(!el)return;
+ const a=el.dataset.a,id=el.dataset.id,pg=st.stack[st.stack.length-1];
+ const i=+el.dataset.e,j=+el.dataset.s;
+ if(a==='modbg'){if(ev.target===el)closeModal();return}
+ switch(a){
+ case 'tab':st.stack=[];st.view=el.dataset.v;render();scrollTo(0,0);break;
+ case 'home':st.stack=[];st.view='home';render();scrollTo(0,0);break;
+ case 'back':back();break;
+ case 'mclose':closeModal();break;
+ case 'mok':{const cb=modalCb;closeModal();cb&&cb();break}
+ case 'startempty':startWorkout();break;
+ case 'openw':openW();break;
+ case 'exopen':push({type:'exercise',id});break;
+ case 'wopen':push({type:'wdetail',id});break;
+ case 'newex':push({type:'newex'});break;
+ case 'libm':st.lib.m=el.dataset.m;render();break;
+ case 'pickm':pg.m=el.dataset.m;render();break;
+ case 'calm':st.hist.m=Math.min(0,st.hist.m+ +el.dataset.d);render();break;
+ case 'addex':push({type:'pick',for:'workout',multi:true,sel:[]});break;
+ case 'picktog':{
+  if(!pg.multi){pg.sel=[id];return pickDone(pg)}
+  const k=pg.sel.indexOf(id);k<0?pg.sel.push(id):pg.sel.splice(k,1);
+  $('#picklist').innerHTML=pickList(pg);const b=$('[data-a=pickdone]');if(b){b.disabled=!pg.sel.length;b.textContent='Voeg '+(pg.sel.length||'')+' toe'}break}
+ case 'pickdone':pickDone(pg);break;
+ case 'addset':{const x=st.active.ex[i];x.sets.push(newSet());saveActive();render();break}
+ case 'delset':{const x=st.active.ex[i];x.sets.pop();saveActive();render();break}
+ case 'skind':{const s=st.active.ex[i].sets[j],o=['n','w','d','f'];s.k=o[(o.indexOf(s.k||'n')+1)%4];saveActive();render();break}
+ case 'sdone':{
+  try{if(!actx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)actx=new AC()}else if(actx.state==='suspended')actx.resume()}catch(e){}
+  const s=st.active.ex[i].sets[j];s.done=!s.done;buzz(s.done?15:8);if(s.done){fillFromPrev(i,j);startRest()}saveActive();render();break}
+ case 'exmenu':exMenu(i);break;
+ case 'xnote':{const x=st.active.ex[i];x.showNote=true;x.note=x.note||'';closeModal();saveActive();render();break}
+ case 'xreplace':closeModal();push({type:'pick',for:'replace',idx:i,multi:false,sel:[]});break;
+ case 'xup':case 'xdown':{const E=st.active.ex,k=a==='xup'?i-1:i+1;[E[i],E[k]]=[E[k],E[i]];closeModal();saveActive();render();break}
+ case 'xdel':st.active.ex.splice(i,1);closeModal();saveActive();render();break;
+ case 'finish':{
+  const open=st.active.ex.reduce((n,x)=>n+x.sets.filter(s=>!s.done).length,0);
+  if(open)confirmBox('Training afronden?',`${open} set${open>1?'s zijn':' is'} niet afgevinkt. Ingevulde sets worden bewaard, lege sets niet.`,'Afronden',finish,false);else finish();break}
+ case 'discard':confirmBox('Training annuleren?','Alles wat je in deze training hebt ingevuld wordt verwijderd.','Annuleer training',async()=>{st.closed=st.active.id;st.active=null;rest.end=0;st.stack=[];await remove('active');render()});break;
+ case 'rest':{const d=el.dataset.d;if(d==='x')rest.end=0;else{rest.end+=+d*1000;rest.total=Math.max(rest.total,rest.end-Date.now())}renderFloat();break}
+ case 'wdel':confirmBox('Training verwijderen?','Dit kan niet ongedaan gemaakt worden.','Verwijder',async()=>{await remove(id);popPage();render();pushStats()});break;
+ case 'wrepeat':{const w=st.items.get(id);startWorkout(w.name,w.ex.map(x=>({id:x.id,sets:x.sets.map(()=>newSet())})));break}
+ case 'wtoroutine':{const w=st.items.get(id);push({type:'routine',r:{id:nid('r'),t:'r',name:w.name,ex:w.ex.map(x=>({id:x.id,n:x.sets.length,r:x.sets[0]?.r||''}))}});break}
+ case 'newroutine':push({type:'routine',r:{id:nid('r'),t:'r',name:'',ex:[]}});break;
+ case 'redit':push({type:'routine',r:clone(st.items.get(id))});break;
+ case 'rstart':{const r=st.items.get(id);startWorkout(r.name,routineToActive(r));break}
+ case 'tadd':{const t=TEMPL[+el.dataset.i],rid=nid('r');await save(rid,{t:'r',id:rid,name:t.name,ex:t.ex.map(([id,n,r])=>({id,n,r}))});render();toast('Schema toegevoegd');break}
+ case 'raddex':push({type:'pick',for:'routine',multi:true,sel:[]});break;
+ case 'rxdel':pg.r.ex.splice(+el.dataset.i,1);render();break;
+ case 'rsave':case 'rsavestart':{
+  const r=pg.r;if(!r.name.trim()){toast('Geef je schema een naam.');return}if(!r.ex.length){toast('Voeg minstens één oefening toe.');return}
+  await save(r.id,r);popPage();if(a==='rsavestart')startWorkout(r.name,routineToActive(r));else{render();toast('Schema opgeslagen')}break}
+ case 'rdel':confirmBox('Schema verwijderen?','Je trainingen blijven bewaard.','Verwijder',async()=>{await remove(pg.r.id);popPage();render()});break;
+ case 'praddex':prForm(id);break;
+ case 'pradd':prForm(null);break;
+ case 'prdel':await remove(id);render();pushStats();break;
+ case 'exdel':confirmBox('Oefening verwijderen?','Gelogde sets blijven in je historie staan.','Verwijder',async()=>{await remove(id);popPage();render()});break;
+ case 'bwadd':modal(`<form data-form="bw"><h2>Weging</h2><label class="l" for="bw-k">Gewicht (${U()})</label><input class="in" id="bw-k" name="k" inputmode="decimal" required><label class="l" for="bw-d">Datum</label><input class="in" id="bw-d" name="d" type="date" value="${today()}" max="${today()}"><div class="row" style="margin-top:18px"><button type="button" class="btn" data-a="mclose">Annuleren</button><button class="btn p">Opslaan</button></div></form>`);break;
+ case 'tool1rm':tool1rm();break;
+ case 'toolplate':toolPlate();break;
+ case 'export':{const data=JSON.stringify([...st.items.values()].filter(d=>d.t!=='a'),null,1);try{await navigator.clipboard.writeText(data);toast('Gegevens gekopieerd')}catch(e){modal(`<h2>Je gegevens</h2><textarea class="in" style="min-height:300px;font-size:12px" readonly>${esc(data)}</textarea><button class="btn full" style="margin-top:10px" data-a="mclose">Sluiten</button>`)}break}
+ case 'editprof':{const p=myProfile();modal(`<form data-form="prof"><h2>Profiel bewerken</h2>${unameField(p.handle)}<label class="l" for="ep-n">Naam</label><input class="in" id="ep-n" name="n" required maxlength="40" value="${esc(p.name)}"><label class="l" for="ep-g">Doel</label><input class="in" id="ep-g" name="g" maxlength="40" value="${esc(p.goal||'')}"><label class="l" for="ep-b">Bio</label><input class="in" id="ep-b" name="b" maxlength="120" value="${esc(p.bio||'')}"><div class="row" style="margin-top:18px"><button type="button" class="btn" data-a="mclose">Annuleren</button><button class="btn p">Opslaan</button></div></form>`);break}
+ case 'copyhandle':try{await navigator.clipboard.writeText('@'+myProfile().handle);toast('Gekopieerd')}catch(e){toast('@'+myProfile().handle)}break;
+ case 'fopen':push({type:'friend',id});break;
+ case 'fadd':{if(myList().includes(id))return;el.disabled=true;try{await api.follow(id);st.follows.push({follower:st.uid,followee:id});toast(followers().includes(id)?'Jullie zijn nu vrienden':'Verzoek verstuurd');await refreshFriends();render()}catch(e){el.disabled=false;fail(e)}break}
+ case 'fdecline':case 'fremove':{const go=async()=>{try{await api.unfriend(id);st.follows=st.follows.filter(r=>!(r.follower===id&&r.followee===st.uid)&&!(r.follower===st.uid&&r.followee===id));st.stats.delete(id);render()}catch(e){fail(e)}};if(a==='fdecline')go();else confirmBox('Verwijderen?','Jullie zien elkaars statistieken dan niet meer.','Verwijder',go);break}
+ case 'install':if(installEvt){installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;render()}break;
+ case 'iosinstall':modal(`<h2>Op je beginscherm zetten</h2><ol class="steps"><li>Open deze pagina in Safari.</li><li>Tik onderaan op het Deel-icoon.</li><li>Scrol en kies “Zet op beginscherm”.</li><li>Tik op “Voeg toe”. IJZER opent nu schermvullend als app.</li></ol><button class="btn full" data-a="mclose">Begrepen</button>`);break;
+ case 'noinstall':try{localStorage.setItem('ijzer.noinstall','1')}catch(e){}render();break;
+ case 'authmode':if(el.dataset.m==='back'){st.mode='cloud'}else{st.auth=el.dataset.m;if(st.uid&&el.dataset.m==='newpw')st.mode='auth'}render();scrollTo(0,0);break;
+ case 'logout':confirmBox('Uitloggen?','Een lopende training blijft bewaard in je account.','Uitloggen',async()=>{saveActiveNow();await api.signOut()},false);break;
+ }
+});
+function pickDone(pg){
+ popPage();const nxt=st.stack[st.stack.length-1];
+ if(pg.for==='workout'){for(const id of pg.sel)st.active.ex.push({id,sets:[newSet(),newSet(),newSet()]});saveActive()}
+ else if(pg.for==='replace'&&pg.sel[0]){st.active.ex[pg.idx].id=pg.sel[0];saveActive()}
+ else if(pg.for==='routine'&&nxt&&nxt.type==='routine'){for(const id of pg.sel)nxt.r.ex.push({id,n:3,r:ex(id).k==='wr'||ex(id).k==='r'?10:''})}
+ render();
+}
+document.addEventListener('input',ev=>{
+ const el=ev.target,f=el.dataset.f,ik=el.dataset.in;
+ if(ik==='libq'){st.lib.q=el.value;$('#liblist').innerHTML=libList();return}
+ if(ik==='pickq'){const pg=st.stack[st.stack.length-1];pg.q=el.value;$('#picklist').innerHTML=pickList(pg);return}
+ if(ik==='fq'){st.fq=el.value;clearTimeout(st.fqT);st.fqT=setTimeout(async()=>{const q=st.fq.trim().toLowerCase().replace(/^@/,'');let res=[];if(q.length>=2){try{res=await api.searchProfiles(q)}catch(e){fail(e)}}if(q!==st.fq.trim().toLowerCase().replace(/^@/,''))return;st.fres=res;for(const p of res)st.profiles.set(p.uid,p);const {mutual,sent,inc}=rel();const box=$('#fres');if(box)box.innerHTML=fRes(res,mutual,sent,inc,(p,btn)=>`<div class="li">${av(p)}<button class="t" style="background:none;border:0;text-align:start;padding:0" data-a="fopen" data-id="${esc(p.uid)}"><b>${esc(p.name)}</b><span class="xs mut">@${esc(p.handle)}</span></button>${btn}</div>`,q)},250);return}
+ if(ik==='calc1')return calc1();
+ if(ik==='calcp')return calcp();
+ if(!f)return;
+ const pg=st.stack[st.stack.length-1];
+ if(f==='name'&&st.active){st.active.name=el.value;saveActive();return}
+ if(f==='notes'&&st.active){st.active.notes=el.value;saveActive();return}
+ if(f==='xnote'&&st.active){st.active.ex[+el.dataset.e].note=el.value;saveActive();return}
+ if(f==='rname'&&pg?.r){pg.r.name=el.value;return}
+ if(f==='rsets'&&pg?.r){pg.r.ex[+el.dataset.i].n=Math.max(1,Math.min(20,parseInt(el.value)||1));return}
+ if(f==='rreps'&&pg?.r){pg.r.ex[+el.dataset.i].r=el.value.replace(/[^0-9\-]/g,'');return}
+ if(['w','r','s','d'].includes(f)&&st.active){const s=st.active.ex[+el.dataset.e].sets[+el.dataset.s];const v=num(el.value);s[f]=f==='w'?(v===''?'':fromD(v)):v;saveActive()}
+});
+document.addEventListener('change',async ev=>{
+ const el=ev.target,k=el.dataset.set;if(!k)return;
+ const s={...settings(),t:'s',[k]:k==='rest'?+el.value:el.value};await save('settings',s);render();
+});
+document.addEventListener('keydown',ev=>{
+ if(ev.key==='Escape'&&$('#modal').innerHTML)closeModal();
+ if(ev.key==='Enter'&&ev.target.matches('.set input')){ev.preventDefault();const all=[...document.querySelectorAll('.set input')],n=all.indexOf(ev.target);(all[n+1]||ev.target).focus()}
+});
+document.addEventListener('focusin',ev=>{if(ev.target.matches('.set input'))ev.target.select&&ev.target.select()});
+document.addEventListener('submit',async ev=>{
+ const f=ev.target,t=f.dataset.form;if(!t)return;ev.preventDefault();
+ const d=Object.fromEntries(new FormData(f));
+ const btn=f.querySelector('button:not([type=button])');const busy=v=>{if(btn){btn.disabled=v}};
+ const uname=()=>{const h=(d.u||'').trim().toLowerCase().replace(/^@/,'');if(!/^[a-z0-9_.]{3,20}$/.test(h)){toast('Gebruikersnaam: 3–20 tekens, kleine letters, cijfers, _ of .');return null}return h};
+ const authErr=e=>{const m=String(e&&e.message||'');toast(/invalid login/i.test(m)?'E-mail of wachtwoord klopt niet.':/not confirmed/i.test(m)?'Bevestig eerst je e-mailadres via de link in je mailbox.':/already registered/i.test(m)?'Er bestaat al een account met dit e-mailadres.':/password/i.test(m)?'Kies een sterker wachtwoord (minstens 8 tekens).':/rate|security purposes/i.test(m)?'Even wachten en opnieuw proberen.':/duplicate|unique|profiles_username/i.test(m)?'Deze gebruikersnaam is al bezet.':'Er ging iets mis: '+m,5000)};
+ if(t==='login'){busy(true);try{await api.signIn(d.e.trim(),d.p)}catch(e){authErr(e)}busy(false)}
+ if(t==='register'){
+  const h=uname();if(!h)return;busy(true);
+  try{if(!await api.usernameAvailable(h)){toast('Deze gebruikersnaam is al bezet.');busy(false);return}
+   const r=await api.signUp(d.e.trim(),d.p,h,d.n.trim().slice(0,40));
+   if(r.needsConfirm){st.authEmail=d.e.trim();st.auth='confirm';render()}}catch(e){authErr(e)}
+  busy(false);
+ }
+ if(t==='forgot'){busy(true);try{await api.resetPassword(d.e.trim());toast('Check je mailbox voor de link.',5000);st.auth='login';render()}catch(e){authErr(e)}busy(false)}
+ if(t==='newpw'){busy(true);try{await api.updatePassword(d.p);toast('Wachtwoord gewijzigd');st.auth='login';if(st.uid&&loadedFor===st.uid){st.mode='cloud';render()}else if(st.uid)loadAll(st.uid);else{st.mode='auth';render()}}catch(e){authErr(e)}busy(false)}
+ if(t==='onboard'){
+  const h=uname();if(!h)return;busy(true);
+  try{if(!await api.usernameAvailable(h)){toast('Deze gebruikersnaam is al bezet.');busy(false);return}
+   const p=await api.createProfile(h,d.n.trim().slice(0,40));st.profiles.set(st.uid,p);render();pushStats();toast('Welkom bij IJZER, '+p.name+'!')}catch(e){authErr(e);busy(false)}
+ }
+ if(t==='prof'){
+  const h=uname();if(!h)return;const cur=myProfile();busy(true);
+  try{if(h!==cur.handle&&!await api.usernameAvailable(h)){toast('Deze gebruikersnaam is al bezet.');busy(false);return}
+   const p=await api.updateProfile({...cur,handle:h,name:d.n.trim().slice(0,40),goal:(d.g||'').slice(0,40),bio:(d.b||'').slice(0,120)});st.profiles.set(st.uid,p);closeModal();render();toast('Profiel opgeslagen')}catch(e){authErr(e);busy(false)}
+ }
+ if(t==='pr'){
+  const e=ex(d.ex),o={t:'p',id:nid('p'),ex:d.ex,date:parseDay(d.dt||today()),w:'',r:'',s:'',d:''};
+  if(d.w!=null){const w=num(d.w);o.w=w===''?'':fromD(w)}if(d.r!=null)o.r=num(d.r);if(d.s!=null)o.s=num(d.s);if(d.d!=null)o.d=num(d.d);
+  if(e.k==='wr'&&!(o.w>0&&o.r>0)){toast('Vul gewicht en reps in.');return}
+  await save(o.id,o);closeModal();render();pushStats();toast('PR opgeslagen');
+ }
+ if(t==='bw'){const k=num(d.k);if(!(k>0)){toast('Vul een geldig gewicht in.');return}const o={t:'b',id:nid('b'),date:parseDay(d.d||today()),kg:fromD(k)};await save(o.id,o);closeModal();render()}
+ if(t==='newex'){const o={t:'x',id:nid('x'),n:d.n.trim().slice(0,50),m:d.m,e:d.e,k:d.k,p:d.p,tip:(d.t||'').slice(0,140)};if(!o.n)return;await save(o.id,o);popPage();exCache=null;push({type:'exercise',id:o.id});toast('Oefening toegevoegd')}
+});
+
+/* ---------- boot ---------- */
+function rerenderSoft(){
+ const pg=st.stack[st.stack.length-1],ae=document.activeElement;
+ if(pg&&(pg.type==='workout'||pg.type==='routine'||pg.type==='pick'||pg.type==='newex'))return;
+ if(ae&&ae.closest&&ae.closest('#main')&&ae.matches('input,textarea,select'))return;
+ if($('#modal').innerHTML)return;
+ render();
+}
+async function refreshFriends(){
+ try{
+  st.follows=await api.loadFollows();
+  const ids=[...new Set(st.follows.flatMap(r=>[r.follower,r.followee]))].filter(x=>x!==st.uid&&!st.profiles.has(x));
+  for(const p of await api.getProfiles(ids))st.profiles.set(p.uid,p);
+  const {mutual}=rel();
+  for(const r of await api.getStats([st.uid,...mutual]))st.stats.set(r.user_id,r.data);
+ }catch(e){console.error(e)}
+}
+let loadedFor=null;
+async function loadAll(uid){
+ if(loadedFor===uid)return;loadedFor=uid;
+ st.mode='cloud';st.uid=uid;st.ok={priv:false,prof:false};st.stack=[];st.view='home';render();
+ try{
+  obLoad();
+  let rows,profs,offline=false;
+  try{[rows,profs]=await Promise.all([api.loadItems(),api.getProfiles([uid])])}
+  catch(e){const c=localStorage.getItem(kC()),p=localStorage.getItem(kP());if(!c||!p)throw e;rows=JSON.parse(c).map(([id,data])=>({id,data}));profs=JSON.parse(p);offline=true}
+  st.items=new Map(rows.map(r=>[r.id,r.data]));
+  for(const [id,o] of Object.entries(outbox))o.del?st.items.delete(id):st.items.set(id,o.data);
+  exCache=null;cacheItems();
+  if(profs[0]){st.profiles.set(uid,profs[0]);try{localStorage.setItem(kP(),JSON.stringify([profs[0]]))}catch(e){}}
+  if(offline){flushFailed=true;toast('Geen internet: je werkt met de gegevens op dit toestel.',4000)}else flush();
+  const a=st.items.get('active');if(a&&!st.active)st.active=clone({...a,t:'w'});
+  st.ok={priv:true,prof:true};render();
+  await refreshFriends();rerenderSoft();
+  api.subscribeFollows(async()=>{const before=rel().inc.length;await refreshFriends();if(rel().inc.length>before)toast('Nieuw vriendschapsverzoek');rerenderSoft()});
+  pushStats();
+ }catch(e){console.error(e);$('#main').innerHTML=`<div class="wrap" style="padding-top:30vh;text-align:center"><h1>IJZER</h1><p class="mut">Je gegevens konden niet geladen worden. Controleer je internetverbinding.</p><button class="btn" onclick="location.reload()">Opnieuw proberen</button></div>`;loadedFor=null}
+}
+function toAuth(mode='login'){
+ if(st.uid&&!Object.keys(outbox).length){try{localStorage.removeItem(kC());localStorage.removeItem(kP())}catch(e){}}
+ outbox={};flushFailed=false;try{if(wl&&wl!=='pending')wl.release()}catch(e){}wl=null;
+ loadedFor=null;Object.assign(st,{mode:'auth',auth:mode,uid:null,items:new Map(),profiles:new Map(),follows:[],stats:new Map(),stack:[],active:null,fq:'',fres:[]});rest.end=0;lastStats='';render();
+}
+async function boot(){
+ if(!api.configured){st.mode='auth';st.auth='config';render();return}
+ api.onAuth((ev,uid,email)=>{
+  if(ev==='PASSWORD_RECOVERY'){st.mode='auth';st.auth='newpw';st.uid=uid;render();return}
+  if(ev==='SIGNED_OUT'||!uid){toAuth();return}
+  if(ev==='SIGNED_IN'||ev==='INITIAL_SESSION'){st.email=email||'';if(st.mode==='auth'&&st.auth==='newpw')return;setTimeout(()=>loadAll(uid),0)}
+ });
+ const uid=await api.getUserId();
+ if(!uid&&st.mode==='loading')toAuth();
+}
+boot();
