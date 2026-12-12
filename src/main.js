@@ -454,6 +454,7 @@ function render(){
  if(st.mode==='cloud'&&(!st.ok.priv||!st.ok.prof)){main.innerHTML=`<div class="wrap" style="padding-top:38vh;text-align:center"><h1>Fit Journey</h1><p class="mut">Je gegevens worden geladen…</p></div>`;return}
  if(st.mode==='cloud'&&!myProfile()){$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vOnboard();animate();return}
  if(st.mode==='cloud'&&settings().equip===undefined){if(!st.eq)st.eq=new Set();$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vEquipSetup();return}
+ if(st.mode==='cloud'&&!settings().welcomed&&!st.welcomeShown){st.welcomeShown=true;setTimeout(showWelcome,500)}
  const pg=st.stack[st.stack.length-1];
  main.innerHTML=pg?vPage(pg):({home:vHome,hist:vHist,lib:vLib,friends:vFriends,me:vMe}[st.view])();
  const nav=$('#nav');nav.hidden=!!(pg&&(pg.type==='workout'||pg.type==='pick'));
@@ -537,6 +538,7 @@ function longestStreak(ws){const wk=[...new Set(ws.map(w=>weekStart(w.start)))].
 function goalWeeks(ws,g){const c={};for(const w of ws){const k=weekStart(w.start);c[k]=(c[k]||0)+1}return Object.values(c).filter(n=>n>=g).length}
 const B=(id,n,d,f,t,kg)=>({id,n,d,f,t,kg});
 const BADGES=[
+ B('hi','Welkom aan boord','Bevestig je e-mailadres via de link in je mailbox en log voor het eerst in.',c=>c.ok,1),
  B('w1','Eerste training','Rond je eerste training af. Druk op "Start training", log minstens één set en tik op "Afronden".',c=>c.n,1),
  B('w10','Op dreef','Rond in totaal 10 trainingen af.',c=>c.n,10),B('w25','Gewoonte','Rond in totaal 25 trainingen af.',c=>c.n,25),B('w50','Vaste klant','Rond in totaal 50 trainingen af.',c=>c.n,50),B('w100','Honderd!','Rond in totaal 100 trainingen af.',c=>c.n,100),B('w250','Legende','Rond in totaal 250 trainingen af.',c=>c.n,250),
  B('s4','Een maand volgehouden','Train 4 weken na elkaar, minstens 1 keer per week (maandag tot zondag).',c=>c.ls,4),B('s12','Kwartaal-krijger','Train 12 weken na elkaar, minstens 1 keer per week.',c=>c.ls,12),B('s26','Half jaar sterk','Train 26 weken na elkaar, minstens 1 keer per week.',c=>c.ls,26),B('s52','Een jaar lang','Train 52 weken na elkaar, minstens 1 keer per week.',c=>c.ls,52),
@@ -551,7 +553,7 @@ const BADGES=[
  B('f1','Trainingsmaatje','Word vrienden met iemand: zoek iemand op gebruikersnaam en jullie voegen elkaar allebei toe.',c=>c.fr,1),B('f5','De crew','Heb 5 vrienden in de app.',c=>c.fr,5)];
 function badgeCtx(){
  const ws=doneW(),g=+settings().goal||3,hours=ws.map(w=>new Date(w.start).getHours());
- return {n:ws.length,ls:longestStreak(ws),gw:goalWeeks(ws,g),prs:ws.reduce((a,w)=>a+(w.prs||[]).length,0),mv:Math.max(0,...ws.map(wVol)),tv:ws.reduce((a,w)=>a+wVol(w),0),
+ return {ok:st.mode==='cloud'&&st.uid?1:0,n:ws.length,ls:longestStreak(ws),gw:goalWeeks(ws,g),prs:ws.reduce((a,w)=>a+(w.prs||[]).length,0),mv:Math.max(0,...ws.map(wVol)),tv:ws.reduce((a,w)=>a+wVol(w),0),
   bw:id=>bests(id).w,pull:Math.max(bests('pullup').r,bests('chinup').r),push:bests('pushup').r,early:hours.some(h=>h<7)?1:0,late:hours.some(h=>h>=22)?1:0,fr:st.mode==='cloud'?rel().mutual.length:0};
 }
 function badgeState(){const c=badgeCtx(),g=+settings().goal||3;return BADGES.map(b=>{const v=b.f(c)||0;return {...b,d:b.d.replace('{g}',g),v,on:v>=b.t}})}
@@ -561,6 +563,12 @@ const bprog=b=>b.kg?`${bnl(Math.min(b.v,b.t))} / ${bnl(b.t)} kg`:`${Math.min(Mat
 const medal=(on,sz=38)=>`<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" aria-hidden="true" style="fill:${on?'var(--yel)':'var(--line)'};color:${on?'var(--red)':'var(--line)'}"><path d="M8 2l3 7M16 2l-3 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="16" r="6.5"/></svg>`;
 function badgeTile(b){
  return `<button class="bdg ${b.on?'on':''}" data-a="bdg" data-id="${b.id}" aria-label="${esc(b.n)}: ${b.on?'behaald':'nog niet behaald'}. ${esc(b.d)}">${medal(b.on)}<b>${esc(b.n)}</b><span>${b.on?'✓ Behaald':esc(bprog(b))}</span>${b.on?'':`<i style="width:${Math.min(100,100*b.v/b.t)}%"></i>`}<span class="tip" role="tooltip"><strong>${b.on?'Behaald!':'Zo verdien je hem:'}</strong>${esc(b.d)}${b.on?'':`<em>${esc(bprog(b))}</em>`}</span></button>`;
+}
+function showWelcome(){
+ if($('#modal').innerHTML){setTimeout(showWelcome,1500);return}
+ save('settings',{...settings(),t:'s',welcomed:true});buzz([30,60,30]);
+ modal(`<div style="text-align:center;padding-top:6px">${medal(true,88)}<p style="margin:8px 0 0;font-weight:700;color:var(--grn)">Je eerste badge!</p><h2 style="margin-top:4px">Welkom aan boord</h2><p class="mut" style="margin:8px 0 0">Je account is bevestigd. Er liggen nog ${BADGES.length-1} badges op je te wachten: train regelmatig, breek records en haal je weekdoel.</p></div>
+ <div class="grid2" style="margin-top:18px"><button class="btn" data-a="welcomebadges">Bekijk badges</button><button class="btn p" data-a="mclose">Aan de slag</button></div>`);
 }
 function badgeSheet(id){
  const b=badgeState().find(x=>x.id===id);if(!b)return;
@@ -1087,6 +1095,7 @@ document.addEventListener('click',async ev=>{
  case 'ftab':st.ftab=el.dataset.k;st.copen=null;render();scrollTo(0,0);break;
  case 'badges':push({type:'badges'});break;
  case 'bdg':badgeSheet(el.dataset.id);break;
+ case 'welcomebadges':closeModal();st.stack=[];st.view='me';push({type:'badges'});break;
  case 'goaledit':{const g=+settings().goal||3;modal(`<h2>Weekdoel</h2><p class="sm mut" style="margin:4px 0 12px">Hoeveel keer wil je per week trainen?</p><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">${[1,2,3,4,5,6,7].map(v=>`<button class="btn ${v===g?'p':''}" style="padding:0" data-a="goalset" data-v="${v}">${v}</button>`).join('')}</div><button class="btn full" style="margin-top:14px" data-a="mclose">Sluiten</button>`);break}
  case 'goalset':await save('settings',{...settings(),t:'s',goal:+el.dataset.v});closeModal();render();toast('Weekdoel: '+el.dataset.v+'× per week');break;
  case 'measadd':measForm();break;
@@ -1286,7 +1295,7 @@ function toAuth(mode='login'){
  st.recovering=false;
  if(st.uid&&!Object.keys(outbox).length){try{localStorage.removeItem(kC());localStorage.removeItem(kP())}catch(e){}}
  outbox={};flushFailed=false;try{if(wl&&wl!=='pending')wl.release()}catch(e){}wl=null;
- loadedFor=null;Object.assign(st,{mode:'auth',auth:mode,uid:null,rx:[],rxErr:false,ftab:'feed',copen:null,eq:null,view:'home',items:new Map(),profiles:new Map(),follows:[],stats:new Map(),stack:[],active:null,fq:'',fres:[]});rest.end=0;lastStats='';render();
+ loadedFor=null;Object.assign(st,{welcomeShown:false,mode:'auth',auth:mode,uid:null,rx:[],rxErr:false,ftab:'feed',copen:null,eq:null,view:'home',items:new Map(),profiles:new Map(),follows:[],stats:new Map(),stack:[],active:null,fq:'',fres:[]});rest.end=0;lastStats='';render();
 }
 async function boot(){
  if(/type=recovery/.test(location.hash+location.search))st.recovering=true;
