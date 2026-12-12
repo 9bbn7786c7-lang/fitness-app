@@ -88,3 +88,19 @@ export async function getStats(ids) {
 export async function putStats(data) {
   must(await sb.from('stats').upsert({ user_id: me, data, updated_at: new Date().toISOString() }));
 }
+
+/* ---------- reacties in de vriendenfeed ---------- */
+export async function getReactions(owners, since) {
+  if (!owners.length) return [];
+  return must(await sb.from('reactions').select('id,owner,workout,author,kind,body,created_at')
+    .in('owner', owners).gte('created_at', since).order('created_at', { ascending: true }).limit(1000));
+}
+export async function addReaction(owner, workout, kind, body = '') {
+  return must(await sb.from('reactions').insert({ owner, workout, author: me, kind, body }).select().single());
+}
+export async function deleteReaction(id) { must(await sb.from('reactions').delete().eq('id', id)); }
+export function subscribeReactions(cb) {
+  sb.channel('rx-' + me)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'reactions', filter: `owner=eq.${me}` }, p => cb(p.new))
+    .subscribe();
+}

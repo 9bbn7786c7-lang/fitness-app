@@ -63,11 +63,18 @@ npm run dev             # http://localhost:5173
 | `profiles` | gebruikersnaam, naam, doel, bio | iedereen die ingelogd is (nodig om vrienden te zoeken) |
 | `items` | trainingen, schema's, PR's, lichaamsgewicht, instellingen | alleen jijzelf |
 | `follows` | vriendschapsverzoeken (beide richtingen = vrienden) | de twee betrokkenen |
-| `stats` | samenvatting: records, laatste 8 trainingen, streak | jij en je vrienden |
+| `stats` | samenvatting: records, laatste 10 trainingen, streak, weektotalen | jij en je vrienden |
+| `reactions` | 💪 en reacties in de vriendenfeed | jij en je vrienden |
 
 - Registreren: e-mail + wachtwoord (min. 8 tekens) + gebruikersnaam (uniek, 3–20 tekens: `a-z 0-9 _ .`). Een databasetrigger maakt het profiel aan.
 - Vrienden: zoek op gebruikersnaam en stuur een verzoek. Zodra de ander terug toevoegt, zijn jullie vrienden en zie je elkaars statistieken, records, de ranglijst en "jij vs vriend".
 - Een lopende training wordt automatisch bewaard, ook als je de app sluit.
+
+## Database bijwerken
+
+Nieuwe functies die een databasewijziging nodig hebben, staan in `supabase/migrations/`. Plak zo'n bestand in **Supabase → SQL Editor** en klik **Run**. Je mag ze veilig meer dan één keer uitvoeren.
+
+- `002_feed_reacties.sql`: likes en reacties in de vriendenfeed
 
 ## Op je gsm
 
