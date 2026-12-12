@@ -537,31 +537,42 @@ function longestStreak(ws){const wk=[...new Set(ws.map(w=>weekStart(w.start)))].
 function goalWeeks(ws,g){const c={};for(const w of ws){const k=weekStart(w.start);c[k]=(c[k]||0)+1}return Object.values(c).filter(n=>n>=g).length}
 const B=(id,n,d,f,t,kg)=>({id,n,d,f,t,kg});
 const BADGES=[
- B('w1','Eerste training','Rond je eerste training af',c=>c.n,1),B('w10','Op dreef','10 trainingen',c=>c.n,10),B('w25','Gewoonte','25 trainingen',c=>c.n,25),B('w50','Vaste klant','50 trainingen',c=>c.n,50),B('w100','Honderd!','100 trainingen',c=>c.n,100),B('w250','Legende','250 trainingen',c=>c.n,250),
- B('s4','Een maand volgehouden','4 weken op rij getraind',c=>c.ls,4),B('s12','Kwartaal-krijger','12 weken op rij',c=>c.ls,12),B('s26','Half jaar sterk','26 weken op rij',c=>c.ls,26),B('s52','Een jaar lang','52 weken op rij',c=>c.ls,52),
- B('g1','Doel bereikt','Je weekdoel gehaald',c=>c.gw,1),B('g10','Doelgericht','10 keer je weekdoel gehaald',c=>c.gw,10),
- B('p1','Eerste record','Je eerste PR verbroken',c=>c.prs,1),B('p25','Recordjager','25 PR\'s',c=>c.prs,25),B('p100','Onstopbaar','100 PR\'s',c=>c.prs,100),
- B('v10','Zwaar werk','10.000 kg in één training',c=>c.mv,10000,1),B('t100','100 ton','100.000 kg in totaal',c=>c.tv,1e5,1),B('t1000','1.000 ton','1.000.000 kg in totaal',c=>c.tv,1e6,1),
- B('bp60','Bench 60','60 kg bench press',c=>c.bw('bench'),60,1),B('bp100','Bench 100','100 kg bench press',c=>c.bw('bench'),100,1),
- B('sq100','Squat 100','100 kg squat',c=>c.bw('squat'),100,1),B('sq140','Squat 140','140 kg squat',c=>c.bw('squat'),140,1),
- B('dl100','Deadlift 100','100 kg deadlift',c=>c.bw('dead'),100,1),B('dl140','Deadlift 140','140 kg deadlift',c=>c.bw('dead'),140,1),B('dl180','Deadlift 180','180 kg deadlift',c=>c.bw('dead'),180,1),
- B('pu10','Optrekker','10 pull-ups in één set',c=>c.pull,10),B('pp50','Push-up pro','50 push-ups in één set',c=>c.push,50),
- B('early','Vroege vogel','Training gestart vóór 7 uur',c=>c.early,1),B('late','Nachtuil','Training gestart na 22 uur',c=>c.late,1),
- B('f1','Trainingsmaatje','Je eerste vriend',c=>c.fr,1),B('f5','De crew','5 vrienden',c=>c.fr,5)];
+ B('w1','Eerste training','Rond je eerste training af. Druk op "Start training", log minstens één set en tik op "Afronden".',c=>c.n,1),
+ B('w10','Op dreef','Rond in totaal 10 trainingen af.',c=>c.n,10),B('w25','Gewoonte','Rond in totaal 25 trainingen af.',c=>c.n,25),B('w50','Vaste klant','Rond in totaal 50 trainingen af.',c=>c.n,50),B('w100','Honderd!','Rond in totaal 100 trainingen af.',c=>c.n,100),B('w250','Legende','Rond in totaal 250 trainingen af.',c=>c.n,250),
+ B('s4','Een maand volgehouden','Train 4 weken na elkaar, minstens 1 keer per week (maandag tot zondag).',c=>c.ls,4),B('s12','Kwartaal-krijger','Train 12 weken na elkaar, minstens 1 keer per week.',c=>c.ls,12),B('s26','Half jaar sterk','Train 26 weken na elkaar, minstens 1 keer per week.',c=>c.ls,26),B('s52','Een jaar lang','Train 52 weken na elkaar, minstens 1 keer per week.',c=>c.ls,52),
+ B('g1','Doel bereikt','Haal je weekdoel: train {g} keer in één week (maandag tot zondag). Je weekdoel pas je aan op het startscherm.',c=>c.gw,1),B('g10','Doelgericht','Haal je weekdoel ({g} keer per week) in 10 verschillende weken.',c=>c.gw,10),
+ B('p1','Eerste record','Verbreek een persoonlijk record (PR): til meer gewicht, doe meer herhalingen of haal een hogere geschatte 1RM dan ooit op een oefening. Je eerste keer op een oefening telt nog niet.',c=>c.prs,1),B('p25','Recordjager','Verbreek in totaal 25 persoonlijke records.',c=>c.prs,25),B('p100','Onstopbaar','Verbreek in totaal 100 persoonlijke records.',c=>c.prs,100),
+ B('v10','Zwaar werk','Til 10.000 kg in één training. Volume = gewicht × herhalingen, opgeteld over al je sets.',c=>c.mv,10000,1),B('t100','100 ton','Til in totaal 100.000 kg over al je trainingen samen.',c=>c.tv,1e5,1),B('t1000','1.000 ton','Til in totaal 1.000.000 kg over al je trainingen samen.',c=>c.tv,1e6,1),
+ B('bp60','Bench 60','Doe een bench press met 60 kg, minstens 1 herhaling.',c=>c.bw('bench'),60,1),B('bp100','Bench 100','Doe een bench press met 100 kg, minstens 1 herhaling.',c=>c.bw('bench'),100,1),
+ B('sq100','Squat 100','Doe een back squat met 100 kg, minstens 1 herhaling.',c=>c.bw('squat'),100,1),B('sq140','Squat 140','Doe een back squat met 140 kg, minstens 1 herhaling.',c=>c.bw('squat'),140,1),
+ B('dl100','Deadlift 100','Doe een deadlift met 100 kg, minstens 1 herhaling.',c=>c.bw('dead'),100,1),B('dl140','Deadlift 140','Doe een deadlift met 140 kg, minstens 1 herhaling.',c=>c.bw('dead'),140,1),B('dl180','Deadlift 180','Doe een deadlift met 180 kg, minstens 1 herhaling.',c=>c.bw('dead'),180,1),
+ B('pu10','Optrekker','Doe 10 pull-ups of chin-ups na elkaar in één set.',c=>c.pull,10),B('pp50','Push-up pro','Doe 50 push-ups na elkaar in één set.',c=>c.push,50),
+ B('early','Vroege vogel','Start een training vóór 7 uur \'s ochtends.',c=>c.early,1),B('late','Nachtuil','Start een training na 22 uur \'s avonds.',c=>c.late,1),
+ B('f1','Trainingsmaatje','Word vrienden met iemand: zoek iemand op gebruikersnaam en jullie voegen elkaar allebei toe.',c=>c.fr,1),B('f5','De crew','Heb 5 vrienden in de app.',c=>c.fr,5)];
 function badgeCtx(){
  const ws=doneW(),g=+settings().goal||3,hours=ws.map(w=>new Date(w.start).getHours());
  return {n:ws.length,ls:longestStreak(ws),gw:goalWeeks(ws,g),prs:ws.reduce((a,w)=>a+(w.prs||[]).length,0),mv:Math.max(0,...ws.map(wVol)),tv:ws.reduce((a,w)=>a+wVol(w),0),
   bw:id=>bests(id).w,pull:Math.max(bests('pullup').r,bests('chinup').r),push:bests('pushup').r,early:hours.some(h=>h<7)?1:0,late:hours.some(h=>h>=22)?1:0,fr:st.mode==='cloud'?rel().mutual.length:0};
 }
-function badgeState(){const c=badgeCtx();return BADGES.map(b=>{const v=b.f(c)||0;return {...b,v,on:v>=b.t}})}
+function badgeState(){const c=badgeCtx(),g=+settings().goal||3;return BADGES.map(b=>{const v=b.f(c)||0;return {...b,d:b.d.replace('{g}',g),v,on:v>=b.t}})}
 const earnedIds=()=>new Set(badgeState().filter(b=>b.on).map(b=>b.id));
+const bnl=v=>Math.round(v).toLocaleString('nl-BE');
+const bprog=b=>b.kg?`${bnl(Math.min(b.v,b.t))} / ${bnl(b.t)} kg`:`${Math.min(Math.floor(b.v),b.t)} / ${b.t}`;
+const medal=(on,sz=38)=>`<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" aria-hidden="true" style="fill:${on?'var(--yel)':'var(--line)'};color:${on?'var(--red)':'var(--line)'}"><path d="M8 2l3 7M16 2l-3 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="16" r="6.5"/></svg>`;
 function badgeTile(b){
- const nl=v=>Math.round(v).toLocaleString('nl-BE'),prog=b.kg?`${nl(Math.min(b.v,b.t))} / ${nl(b.t)} kg`:`${Math.min(Math.floor(b.v),b.t)} / ${b.t}`;
- return `<div class="bdg ${b.on?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2l3 7M16 2l-3 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="12" cy="16" r="6.5"/></svg><b>${esc(b.n)}</b><span>${esc(b.on?b.d:prog)}</span>${b.on?'':`<i style="width:${Math.min(100,100*b.v/b.t)}%"></i>`}</div>`;
+ return `<button class="bdg ${b.on?'on':''}" data-a="bdg" data-id="${b.id}" aria-label="${esc(b.n)}: ${b.on?'behaald':'nog niet behaald'}. ${esc(b.d)}">${medal(b.on)}<b>${esc(b.n)}</b><span>${b.on?'✓ Behaald':esc(bprog(b))}</span>${b.on?'':`<i style="width:${Math.min(100,100*b.v/b.t)}%"></i>`}<span class="tip" role="tooltip"><strong>${b.on?'Behaald!':'Zo verdien je hem:'}</strong>${esc(b.d)}${b.on?'':`<em>${esc(bprog(b))}</em>`}</span></button>`;
+}
+function badgeSheet(id){
+ const b=badgeState().find(x=>x.id===id);if(!b)return;
+ const pct=Math.min(100,100*b.v/b.t),left=Math.max(0,b.t-Math.floor(b.v));
+ modal(`<div style="text-align:center">${medal(b.on,76)}<h2 style="margin-top:6px">${esc(b.n)}</h2><p class="${b.on?'':'mut'}" style="margin:4px 0 0;font-weight:700;${b.on?'color:var(--grn)':''}">${b.on?'✓ Behaald':'Nog niet behaald'}</p></div>
+ <div class="card" style="margin-top:16px"><b>${b.on?'Zo heb je hem verdiend':'Wat moet je doen?'}</b><p style="margin:6px 0 0">${esc(b.d)}</p>
+ ${b.on?'':`<div style="margin-top:14px;height:10px;background:var(--soft);border-radius:5px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;background:var(--blue)"></i></div><div class="row sm" style="margin-top:6px"><span class="mut">${esc(bprog(b))}</span><b style="text-align:end">nog ${b.kg?bnl(left)+' kg':left} te gaan</b></div>`}</div>
+ <button class="btn full" data-a="mclose">Sluiten</button>`);
 }
 function vBadges(){
  const bs=badgeState().sort((a,b)=>(b.on-a.on)||(b.v/b.t-a.v/a.t)),n=bs.filter(b=>b.on).length;
- return top('Badges')+`<div class="wrap"><p class="mut" style="margin:0 0 10px">${n} van ${bs.length} behaald</p><div class="badges">${bs.map(badgeTile).join('')}</div></div>`;
+ return top('Badges')+`<div class="wrap"><p class="mut" style="margin:0 0 10px">${n} van ${bs.length} behaald · ${matchMedia('(hover:hover)').matches?'ga met je muis over een badge of klik erop':'tik op een badge'} om te zien wat je moet doen</p><div class="badges">${bs.map(badgeTile).join('')}</div></div>`;
 }
 
 /* ---------- lichaamsmaten ---------- */
@@ -872,7 +883,7 @@ function feedCard({u,w}){
  <p class="sm" style="margin:10px 0 0">${(w.ex||[]).map(x=>`${+x[1]}× ${esc(x[2]||ex(x[0]).n)}`).join('<br>')}</p>
  ${(w.pr||[]).length?`<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">${w.pr.map(x=>`<span class="badge">${ic('trophy','style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2"')} ${esc(ex(x[0]).n)}: ${esc(x[1])}</span>`).join('')}</div>`:''}
  ${w.id&&!st.rxErr?`<div class="row" style="margin-top:12px;gap:8px"><button class="btn sm ${liked?'p':''}" style="flex:none" data-a="like" data-o="${esc(u)}" data-w="${esc(w.id)}" aria-pressed="${liked}" aria-label="Spierballetje geven">💪 ${likes.length||''}</button><button class="btn sm" style="flex:none" data-a="copen" data-o="${esc(u)}" data-w="${esc(w.id)}" aria-label="Reageren">💬 ${cm.length||''}</button><span class="xs mut">${likes.length?esc(names.slice(0,3).join(', ')+(names.length>3?' +'+(names.length-3):'')):''}</span></div>
- ${cm.length?`<div style="margin-top:6px">${(open?cm:cm.slice(-2)).map(r=>`<p class="sm" style="margin:6px 0 0"><b>${esc(pname(r.author))}</b> ${esc(r.body)}${r.author===st.uid||me?` <button class="xs" style="border:0;background:none;color:var(--mut);padding:2px 6px" data-a="rxrm" data-id="${esc(r.id)}" aria-label="Reactie verwijderen">✕</button>`:''}</p>`).join('')}${!open&&cm.length>2?`<button class="xs" style="border:0;background:none;color:var(--blue);padding:6px 0" data-a="copen" data-o="${esc(u)}" data-w="${esc(w.id)}">Alle ${cm.length} reacties</button>`:''}</div>`:''}
+ ${cm.length?`<div style="margin-top:6px">${(open?cm:cm.slice(-2)).map(r=>`<p class="sm" style="margin:6px 0 0"><b>${esc(pname(r.author))}</b> ${esc(r.body)}${r.author===st.uid||me?` <button class="xbtn" data-a="rxrm" data-id="${esc(r.id)}" aria-label="Reactie verwijderen">✕</button>`:''}</p>`).join('')}${!open&&cm.length>2?`<button class="xs" style="border:0;background:none;color:var(--blue);padding:6px 0" data-a="copen" data-o="${esc(u)}" data-w="${esc(w.id)}">Alle ${cm.length} reacties</button>`:''}</div>`:''}
  ${open?`<form class="row" style="margin-top:10px" data-form="cmt"><input type="hidden" name="o" value="${esc(u)}"><input type="hidden" name="w" value="${esc(w.id)}"><input class="in" id="cmt-in" name="b" maxlength="280" placeholder="Schrijf een reactie…" required autocomplete="off"><button class="btn b" style="flex:none">Stuur</button></form>`:''}`:''}
  </article>`;
 }
@@ -960,9 +971,9 @@ function vFriendList(){
  return `<div class="wrap"><div class="card" style="display:flex;gap:12px;align-items:center">${av(me)}<div style="flex:1"><b>Jouw gebruikersnaam</b><br><span class="mut">@${esc(me.handle)}</span></div><button class="btn sm" data-a="copyhandle">Kopieer</button></div>
  <label class="l" for="fq">Vrienden zoeken</label><input class="in" id="fq" type="search" data-in="fq" placeholder="Gebruikersnaam of naam" value="${esc(st.fq)}" autocapitalize="none">
  <div id="fres">${fRes(res,mutual,sent,inc,prow,q)}</div>
- ${inc.length?`<div class="sec"><h2>Verzoeken (${inc.length})</h2></div><div class="card">${inc.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>prow(p,`<span style="display:flex;gap:6px;flex:none"><button class="btn sm" data-a="fdecline" data-id="${esc(p.uid)}" aria-label="Weigeren">${ic('x')}</button><button class="btn p sm" data-a="fadd" data-id="${esc(p.uid)}">Accepteer</button></span>`)).join('')}</div>`:''}
+ ${inc.length?`<div class="sec"><h2>Verzoeken (${inc.length})</h2></div><div class="card">${inc.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>prow(p,`<span style="display:flex;gap:6px;flex:none"><button class="btn sm" style="padding:0;width:40px" data-a="fdecline" data-id="${esc(p.uid)}" aria-label="Weigeren">${ic('x')}</button><button class="btn p sm" style="padding:0;width:40px" data-a="fadd" data-id="${esc(p.uid)}" aria-label="Accepteren">${ic('check')}</button></span>`)).join('')}</div>`:''}
  <div class="sec"><h2>Vrienden</h2><span class="mut sm">${mutual.length}</span></div>
- ${mutual.length?`<div class="card">${mutual.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>{const s=st.stats.get(p.uid);return prow(p,`<span class="sm mut" style="text-align:end">${s?.month||0} deze maand<br>${s?.streak||0} wk streak</span>`)}).join('')}</div>`:`<div class="card empty">Nog geen vrienden. Zoek op gebruikersnaam en stuur een verzoek.</div>`}
+ ${mutual.length?`<div class="card">${mutual.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>{const s=st.stats.get(p.uid);return prow(p,`<span class="xs mut" style="flex:none;text-align:end;max-width:42%">${s?.month||0} deze maand<br>${s?.streak||0} wk streak</span>`)}).join('')}</div>`:`<div class="card empty">Nog geen vrienden. Zoek op gebruikersnaam en stuur een verzoek.</div>`}
  ${sent.length?`<div class="sec"><h3>Verstuurd</h3></div><div class="card">${sent.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>prow(p,`<button class="btn sm" data-a="fremove" data-id="${esc(p.uid)}">Intrekken</button>`)).join('')}</div>`:''}
  <p class="xs mut" style="margin-top:20px">Deel je gebruikersnaam zodat vrienden je kunnen vinden. Jullie zien elkaars statistieken zodra jullie elkaar allebei hebben toegevoegd.</p></div>`;
 }
@@ -1002,7 +1013,7 @@ function vMe(){
  ${(()=>{const bs=badgeState(),on=bs.filter(b=>b.on);const show=(on.length?on.slice(-6).reverse():bs.slice(0,3));return `<div class="sec"><h2>Badges</h2><button class="btn sm" data-a="badges">${on.length}/${bs.length} · Alle</button></div><div class="badges">${show.map(badgeTile).join('')}</div>`})()}
  ${vBody()}
  <div class="sec"><h2>Mijn materiaal</h2><button class="btn sm" data-a="eqedit">Aanpassen</button></div><div class="card"><p style="margin:0">${esc(eqSummary())}</p>${filtering()?`<p class="sm mut" style="margin:6px 0 0">${allEx().filter(avail).length} oefeningen beschikbaar. Iets bijgekocht? Tik op Aanpassen.</p>`:''}</div>
- <div class="sec"><h2>Tools</h2></div><div class="grid2"><button class="btn" data-a="tool1rm">${ic('calc')} 1RM-calculator</button><button class="btn" data-a="toolplate">Schijvencalculator</button></div>
+ <div class="sec"><h2>Tools</h2></div><div class="grid2"><button class="btn" data-a="tool1rm">${ic('calc')} 1RM-calculator</button><button class="btn" data-a="toolplate">Schijven&shy;calculator</button></div>
  <div class="sec"><h2>Instellingen</h2></div><div class="card"><div class="grid2"><div><label class="l" for="s-u" style="margin-top:0">Eenheid</label><select class="in" id="s-u" data-set="unit"><option value="kg" ${set.unit==='kg'?'selected':''}>kg</option><option value="lb" ${set.unit==='lb'?'selected':''}>lb</option></select></div><div><label class="l" for="s-r" style="margin-top:0">Rusttimer</label><select class="in" id="s-r" data-set="rest">${[0,30,45,60,90,120,150,180,240,300].map(v=>`<option value="${v}" ${+set.rest===v?'selected':''}>${v?dur(v):'Uit'}</option>`).join('')}</select></div></div>
  <label class="l" for="s-g">Weekdoel</label><select class="in" id="s-g" data-set="goal">${[1,2,3,4,5,6,7].map(v=>`<option value="${v}" ${+set.goal===v?'selected':''}>${v} ${v===1?'training':'trainingen'} per week</option>`).join('')}</select>
  <label class="l" for="s-a">Scherm aan houden tijdens training</label><select class="in" id="s-a" data-set="awake"><option value="1" ${settings().awake!=='0'?'selected':''}>Aan</option><option value="0" ${settings().awake==='0'?'selected':''}>Uit</option></select>
@@ -1075,6 +1086,7 @@ document.addEventListener('click',async ev=>{
  case 'libm':st.lib.m=el.dataset.m;render();break;
  case 'ftab':st.ftab=el.dataset.k;st.copen=null;render();scrollTo(0,0);break;
  case 'badges':push({type:'badges'});break;
+ case 'bdg':badgeSheet(el.dataset.id);break;
  case 'goaledit':{const g=+settings().goal||3;modal(`<h2>Weekdoel</h2><p class="sm mut" style="margin:4px 0 12px">Hoeveel keer wil je per week trainen?</p><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">${[1,2,3,4,5,6,7].map(v=>`<button class="btn ${v===g?'p':''}" style="padding:0" data-a="goalset" data-v="${v}">${v}</button>`).join('')}</div><button class="btn full" style="margin-top:14px" data-a="mclose">Sluiten</button>`);break}
  case 'goalset':await save('settings',{...settings(),t:'s',goal:+el.dataset.v});closeModal();render();toast('Weekdoel: '+el.dataset.v+'× per week');break;
  case 'measadd':measForm();break;
