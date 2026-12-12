@@ -1,4 +1,4 @@
-# IJZER — fitness tracker
+# Fit Journey — fitness tracker
 
 Log je trainingen (sets, reps, gewicht), houd automatisch je PR's bij, maak schema's en voeg vrienden toe op gebruikersnaam.
 165 oefeningen met bewegende demo's en uitleg voor beginners.
@@ -25,9 +25,9 @@ Log je trainingen (sets, reps, gewicht), houd automatisch je PR's bij, maak sche
 ```bash
 git init
 git add .
-git commit -m "IJZER fitness app"
+git commit -m "Fit Journey"
 git branch -M main
-git remote add origin https://github.com/JOUWNAAM/ijzer.git
+git remote add origin https://github.com/JOUWNAAM/fit-journey.git
 git push -u origin main
 ```
 
@@ -39,10 +39,10 @@ git push -u origin main
 2. Open **Environment Variables** en voeg toe:
    - `VITE_SUPABASE_URL` = je Project URL
    - `VITE_SUPABASE_ANON_KEY` = je anon public key
-3. Klik **Deploy**. Je krijgt een adres zoals `ijzer.vercel.app`.
+3. Klik **Deploy**. Je krijgt een adres zoals `fit-journey.vercel.app`.
 4. Terug in Supabase: **Authentication → URL Configuration**
-   - **Site URL**: `https://ijzer.vercel.app` (jouw adres)
-   - **Redirect URLs**: voeg `https://ijzer.vercel.app/**` toe (en `http://localhost:5173/**` om lokaal te testen)
+   - **Site URL**: `https://fit-journey.vercel.app` (jouw adres)
+   - **Redirect URLs**: voeg `https://fit-journey.vercel.app/**` toe (en `http://localhost:5173/**` om lokaal te testen)
 
    Zonder deze stap werken de bevestigingsmail en "wachtwoord vergeten" niet.
 
@@ -71,7 +71,7 @@ npm run dev             # http://localhost:5173
 
 ## Op je gsm
 
-IJZER is een installeerbare web-app (PWA):
+Fit Journey is een installeerbare web-app (PWA):
 
 - **iPhone**: open je vercel.app-adres in **Safari** → Deel-icoon → **Zet op beginscherm**.
 - **Android**: open in Chrome → de app toont zelf een knop **Installeer** (of menu ⋮ → **App installeren**).

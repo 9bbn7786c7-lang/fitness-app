@@ -412,7 +412,7 @@ function render(){
  if(st.mode==='loading'){return}
  if(st.recovering){st.auth='newpw'}
  if(st.mode==='auth'||st.recovering){$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vAuth();animate();return}
- if(st.mode==='cloud'&&(!st.ok.priv||!st.ok.prof)){main.innerHTML=`<div class="wrap" style="padding-top:38vh;text-align:center"><h1>IJZER</h1><p class="mut">Je gegevens worden geladen…</p></div>`;return}
+ if(st.mode==='cloud'&&(!st.ok.priv||!st.ok.prof)){main.innerHTML=`<div class="wrap" style="padding-top:38vh;text-align:center"><h1>Fit Journey</h1><p class="mut">Je gegevens worden geladen…</p></div>`;return}
  if(st.mode==='cloud'&&!myProfile()){$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vOnboard();animate();return}
  const pg=st.stack[st.stack.length-1];
  main.innerHTML=pg?vPage(pg):({home:vHome,hist:vHist,lib:vLib,friends:vFriends,me:vMe}[st.view])();
@@ -436,7 +436,7 @@ function back(){popPage();render()}
 addEventListener('popstate',()=>{if(skipPop){skipPop--;return}if($('#modal').innerHTML){closeModal(true);return}if(st.stack.length){st.stack.pop();render()}else if(st.view!=='home'&&st.mode==='cloud'){st.view='home';render()}});
 
 /* ---------- onboarding ---------- */
-const heroAuth=`<div class="hero" style="grid-template-columns:minmax(0,1fr) 150px;min-height:auto"><div><h1>IJZER</h1><p style="margin:6px 0 0;font-size:18px">Log je sets, breek je records en train samen met je vrienden.</p></div><svg class="fig" data-anim="sq" viewBox="0 -14 200 204" style="max-height:190px"></svg></div>`;
+const heroAuth=`<div class="hero" style="grid-template-columns:minmax(0,1fr) 150px;min-height:auto"><div><h1>Fit Journey</h1><p style="margin:6px 0 0;font-size:18px">Log je sets, breek je records en train samen met je vrienden.</p></div><svg class="fig" data-anim="sq" viewBox="0 -14 200 204" style="max-height:190px"></svg></div>`;
 const unameField=(v='')=>`<label class="l" for="au-u">Gebruikersnaam</label><input class="in" id="au-u" name="u" required minlength="3" maxlength="20" pattern="[a-z0-9_.]{3,20}" placeholder="bv. jonas_lifts" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(v)}"><p class="xs mut" style="margin:4px 0 0">3–20 tekens: kleine letters, cijfers, _ of . Hiermee vinden vrienden je.</p>`;
 function vAuth(){
  const m=st.auth;
@@ -667,8 +667,8 @@ function installCard(){
  let off=false;try{off=localStorage.getItem('ijzer.noinstall')==='1'}catch(e){}
  if(standalone()||off)return '';
  const x=`<button class="ib" style="flex:none;background:none" data-a="noinstall" aria-label="Verbergen">${ic('x')}</button>`;
- if(installEvt)return `<div class="card" style="display:flex;gap:12px;align-items:center"><img src="/icons/icon-192.png" alt="" width="46" height="46" style="border-radius:12px"><div style="flex:1"><b>Zet IJZER op je beginscherm</b><br><span class="sm mut">Opent schermvullend, werkt ook offline.</span></div><button class="btn p sm" data-a="install">Installeer</button>${x}</div>`;
- if(isIOS)return `<div class="card" style="display:flex;gap:12px;align-items:center"><img src="/icons/icon-192.png" alt="" width="46" height="46" style="border-radius:12px"><div style="flex:1"><b>Zet IJZER op je beginscherm</b><br><span class="sm mut">Tik in Safari op <b>Deel</b> <svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg> en kies <b>Zet op beginscherm</b>.</span></div>${x}</div>`;
+ if(installEvt)return `<div class="card" style="display:flex;gap:12px;align-items:center"><img src="/icons/icon-192.png" alt="" width="46" height="46" style="border-radius:12px"><div style="flex:1"><b>Zet Fit Journey op je beginscherm</b><br><span class="sm mut">Opent schermvullend, werkt ook offline.</span></div><button class="btn p sm" data-a="install">Installeer</button>${x}</div>`;
+ if(isIOS)return `<div class="card" style="display:flex;gap:12px;align-items:center"><img src="/icons/icon-192.png" alt="" width="46" height="46" style="border-radius:12px"><div style="flex:1"><b>Zet Fit Journey op je beginscherm</b><br><span class="sm mut">Tik in Safari op <b>Deel</b> <svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:-3px;fill:none;stroke:currentColor;stroke-width:2"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg> en kies <b>Zet op beginscherm</b>.</span></div>${x}</div>`;
  return '';
 }
 /* Scherm blijft aan tijdens een training */
@@ -893,7 +893,7 @@ document.addEventListener('click',async ev=>{
  case 'fadd':{if(myList().includes(id))return;el.disabled=true;try{await api.follow(id);st.follows.push({follower:st.uid,followee:id});toast(followers().includes(id)?'Jullie zijn nu vrienden':'Verzoek verstuurd');await refreshFriends();render()}catch(e){el.disabled=false;fail(e)}break}
  case 'fdecline':case 'fremove':{const go=async()=>{try{await api.unfriend(id);st.follows=st.follows.filter(r=>!(r.follower===id&&r.followee===st.uid)&&!(r.follower===st.uid&&r.followee===id));st.stats.delete(id);render()}catch(e){fail(e)}};if(a==='fdecline')go();else confirmBox('Verwijderen?','Jullie zien elkaars statistieken dan niet meer.','Verwijder',go);break}
  case 'install':if(installEvt){installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;render()}break;
- case 'iosinstall':modal(`<h2>Op je beginscherm zetten</h2><ol class="steps"><li>Open deze pagina in Safari.</li><li>Tik onderaan op het Deel-icoon.</li><li>Scrol en kies “Zet op beginscherm”.</li><li>Tik op “Voeg toe”. IJZER opent nu schermvullend als app.</li></ol><button class="btn full" data-a="mclose">Begrepen</button>`);break;
+ case 'iosinstall':modal(`<h2>Op je beginscherm zetten</h2><ol class="steps"><li>Open deze pagina in Safari.</li><li>Tik onderaan op het Deel-icoon.</li><li>Scrol en kies “Zet op beginscherm”.</li><li>Tik op “Voeg toe”. Fit Journey opent nu schermvullend als app.</li></ol><button class="btn full" data-a="mclose">Begrepen</button>`);break;
  case 'noinstall':try{localStorage.setItem('ijzer.noinstall','1')}catch(e){}render();break;
  case 'authmode':if(el.dataset.m==='back'){st.mode='cloud';st.recovering=false}else{st.auth=el.dataset.m;if(st.uid&&el.dataset.m==='newpw')st.mode='auth'}render();scrollTo(0,0);break;
  case 'logout':confirmBox('Uitloggen?','Een lopende training blijft bewaard in je account.','Uitloggen',async()=>{saveActiveNow();await api.signOut()},false);break;
@@ -951,7 +951,7 @@ document.addEventListener('submit',async ev=>{
  if(t==='onboard'){
   const h=uname();if(!h)return;busy(true);
   try{if(!await api.usernameAvailable(h)){toast('Deze gebruikersnaam is al bezet.');busy(false);return}
-   const p=await api.createProfile(h,d.n.trim().slice(0,40));st.profiles.set(st.uid,p);render();pushStats();toast('Welkom bij IJZER, '+p.name+'!')}catch(e){authErr(e);busy(false)}
+   const p=await api.createProfile(h,d.n.trim().slice(0,40));st.profiles.set(st.uid,p);render();pushStats();toast('Welkom bij Fit Journey, '+p.name+'!')}catch(e){authErr(e);busy(false)}
  }
  if(t==='prof'){
   const h=uname();if(!h)return;const cur=myProfile();busy(true);
@@ -1004,7 +1004,7 @@ async function loadAll(uid){
   await refreshFriends();rerenderSoft();
   api.subscribeFollows(async()=>{const before=rel().inc.length;await refreshFriends();if(rel().inc.length>before)toast('Nieuw vriendschapsverzoek');rerenderSoft()});
   pushStats();
- }catch(e){console.error(e);$('#main').innerHTML=`<div class="wrap" style="padding-top:30vh;text-align:center"><h1>IJZER</h1><p class="mut">Je gegevens konden niet geladen worden. Controleer je internetverbinding.</p><button class="btn" onclick="location.reload()">Opnieuw proberen</button></div>`;loadedFor=null}
+ }catch(e){console.error(e);$('#main').innerHTML=`<div class="wrap" style="padding-top:30vh;text-align:center"><h1>Fit Journey</h1><p class="mut">Je gegevens konden niet geladen worden. Controleer je internetverbinding.</p><button class="btn" onclick="location.reload()">Opnieuw proberen</button></div>`;loadedFor=null}
 }
 function toAuth(mode='login'){
  st.recovering=false;

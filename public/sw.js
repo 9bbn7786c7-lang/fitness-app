@@ -1,5 +1,5 @@
-// IJZER service worker: app werkt ook zonder (goed) internet in de gym.
-const C = 'ijzer-v2';
+// Fit Journey service worker: app werkt ook zonder (goed) internet in de gym.
+const C = 'fitjourney-v3';
 // Bij installatie: de pagina én alle bestanden waar ze naar verwijst (JS/CSS met hash in de naam) bewaren.
 async function precache() {
   const c = await caches.open(C);
