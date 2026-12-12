@@ -368,7 +368,7 @@ function obSave(){try{localStorage.setItem(kOB(),JSON.stringify(outbox))}catch(e
 function cacheItems(){clearTimeout(cacheT);cacheT=setTimeout(()=>{try{localStorage.setItem(kC(),JSON.stringify([...st.items]))}catch(e){}},500)}
 function updateSync(){const n=Object.keys(outbox).length,el=$('#sync');if(!el)return;el.innerHTML=n&&(flushFailed||navigator.onLine===false)?`<span class="pill" role="status">Offline · ${n} ${n===1?'wijziging wacht':'wijzigingen wachten'}</span>`:''}
 async function flush(){
- if(flushing||!st.uid)return;flushing=true;
+ if(flushing||!st.uid||st.mode==='guest')return;flushing=true;
  try{for(const [id,o] of Object.entries(outbox)){
   try{o.del?await api.deleteItem(id):await api.saveItem(id,o.data);flushFailed=false;if(outbox[id]===o){delete outbox[id];obSave()}}
   catch(e){flushFailed=true;console.warn('sync',e);break}}}
@@ -376,8 +376,15 @@ async function flush(){
 }
 setInterval(()=>{if(Object.keys(outbox).length)flush()},15000);
 addEventListener('online',flush);addEventListener('offline',updateSync);
-async function save(id,data){st.items.set(id,data);outbox[id]={data};obSave();cacheItems();flush();return true}
-async function remove(id){st.items.delete(id);outbox[id]={del:true};obSave();cacheItems();flush();return true}
+/* Gastmodus: alles blijft in localStorage op dit toestel */
+const GK='fj.guest',GM='fj.mode';
+const isGuestPref=()=>{try{return localStorage.getItem(GM)==='guest'}catch(e){return false}};
+const setGuestPref=v=>{try{v?localStorage.setItem(GM,'guest'):localStorage.removeItem(GM)}catch(e){}};
+function guestLoad(){try{return JSON.parse(localStorage.getItem(GK)||'[]')}catch(e){return []}}
+let guestT=0;
+function guestSave(){clearTimeout(guestT);guestT=setTimeout(()=>{try{localStorage.setItem(GK,JSON.stringify([...st.items]))}catch(e){toast('Opslaan op dit toestel lukt niet: de opslag is vol.',5000)}},200)}
+async function save(id,data){if(st.mode==='guest'){st.items.set(id,data);guestSave();return true}st.items.set(id,data);outbox[id]={data};obSave();cacheItems();flush();return true}
+async function remove(id){if(st.mode==='guest'){st.items.delete(id);guestSave();return true}st.items.delete(id);outbox[id]={del:true};obSave();cacheItems();flush();return true}
 
 /* ---------- analytics ---------- */
 const doneW=()=>items('w').filter(w=>w.end).sort((a,b)=>b.start-a.start);
@@ -443,7 +450,8 @@ const top=(title,back=true,right='')=>`<div class="top">${back?`<button class="i
 const COLORS=['#d9302a','#1f5fd1','#1d9a52','#b8860b','#7a3fd1','#0f8a8a','#c2410c'];
 const avColor=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return COLORS[h%COLORS.length]};
 const av=p=>`<div class="av" style="background:${avColor(p?.uid||p?.handle||'x')}">${esc(((p?.name||p?.handle||'?')[0]||'?').toUpperCase())}</div>`;
-const myProfile=()=>st.profiles.get(st.uid);
+const myProfile=()=>st.mode==='guest'?{uid:'guest',handle:'',name:st.items.get('settings')?.gname||'Gast',goal:st.items.get('settings')?.ggoal||'',bio:''}:st.profiles.get(st.uid);
+const isApp=()=>st.mode==='cloud'||st.mode==='guest';
 
 /* ---------- render ---------- */
 function render(){
@@ -453,7 +461,7 @@ function render(){
  if(st.mode==='auth'||st.recovering){$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vAuth();animate();return}
  if(st.mode==='cloud'&&(!st.ok.priv||!st.ok.prof)){main.innerHTML=`<div class="wrap" style="padding-top:38vh;text-align:center"><h1>Fit Journey</h1><p class="mut">Je gegevens worden geladen…</p></div>`;return}
  if(st.mode==='cloud'&&!myProfile()){$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vOnboard();animate();return}
- if(st.mode==='cloud'&&settings().equip===undefined){if(!st.eq)st.eq=new Set();$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vEquipSetup();return}
+ if(isApp()&&settings().equip===undefined){if(!st.eq)st.eq=new Set();$('#nav').hidden=true;$('#float').innerHTML='';main.innerHTML=vEquipSetup();return}
  if(st.mode==='cloud'&&!settings().welcomed&&!st.welcomeShown){st.welcomeShown=true;setTimeout(showWelcome,500)}
  const pg=st.stack[st.stack.length-1];
  main.innerHTML=pg?vPage(pg):({home:vHome,hist:vHist,lib:vLib,friends:vFriends,me:vMe}[st.view])();
@@ -479,7 +487,8 @@ addEventListener('popstate',()=>{if(skipPop){skipPop--;return}if($('#modal').inn
 
 /* ---------- onboarding ---------- */
 const heroAuth=`<div class="hero" style="grid-template-columns:minmax(0,1fr) 150px;min-height:auto"><div><h1>Fit Journey</h1><p style="margin:6px 0 0;font-size:18px">Log je sets, breek je records en train samen met je vrienden.</p></div><svg class="fig" data-anim="sq" viewBox="0 -14 200 204" style="max-height:190px"></svg></div>`;
-const unameField=(v='')=>`<label class="l" for="au-u">Gebruikersnaam</label><input class="in" id="au-u" name="u" required minlength="3" maxlength="20" pattern="[a-z0-9_.]{3,20}" placeholder="bv. jonas_lifts" autocomplete="username" autocapitalize="none" spellcheck="false" value="${esc(v)}"><p class="xs mut" style="margin:4px 0 0">3–20 tekens: kleine letters, cijfers, _ of . Hiermee vinden vrienden je.</p>`;
+const unameNorm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^@/,'').replace(/[\s-]+/g,'').replace(/[^a-z0-9_.]/g,'').slice(0,20);
+const unameField=(v='')=>`<label class="l" for="au-u">Gebruikersnaam</label><input class="in" id="au-u" name="u" required minlength="3" maxlength="20" placeholder="bv. jonas123" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" data-in="uname" value="${esc(v)}"><p class="xs mut" style="margin:4px 0 0">3 tot 20 letters of cijfers, bv. <b>jonas</b> of <b>sara2008</b>. Hiermee vinden vrienden je.</p>`;
 function vAuth(){
  const m=st.auth;
  const sw=(t,l)=>`<button type="button" class="btn sm" style="background:none;color:var(--blue);padding:0" data-a="authmode" data-m="${t}">${l}</button>`;
@@ -505,7 +514,9 @@ function vAuth(){
   <button class="btn p full" style="margin-top:20px">Opslaan</button>${st.uid?`<div style="margin-top:14px">${sw('back','Annuleren')}</div>`:''}</form>`;
  else if(m==='confirm')f=`<div class="wrap"><h2 style="margin-top:20px">Check je mailbox</h2><p>We hebben een bevestigingslink gestuurd naar <b>${esc(st.authEmail||'je e-mailadres')}</b>. Klik erop en log daarna in.</p><button class="btn p full" data-a="authmode" data-m="login">Naar inloggen</button></div>`;
  else if(m==='config')f=`<div class="wrap"><h2 style="margin-top:20px">Nog niet gekoppeld</h2><p class="mut">De Supabase-gegevens ontbreken. Zet <code>VITE_SUPABASE_URL</code> en <code>VITE_SUPABASE_ANON_KEY</code> in je <code>.env</code> (lokaal) of in Vercel bij Environment Variables, en deploy opnieuw.</p></div>`;
- return heroAuth+f;
+ const g=guestLoad().filter(([k,v])=>v&&v.t==='w').length;
+ const guest=['login','register','config'].includes(m)?`<div class="wrap" style="margin-top:22px"><div class="card" style="text-align:center"><b>Eerst even proberen?</b><p class="sm mut" style="margin:4px 0 12px">${g?`Je hebt ${g} ${g===1?'training':'trainingen'} als gast op dit toestel.`:'Zonder account. Je gegevens blijven alleen op dit toestel.'}</p><button class="btn full" data-a="guest">${g?'Verder als gast':'Doorgaan als gast'}</button></div></div>`:'';
+ return heroAuth+f+guest;
 }
 function vOnboard(){
  return heroAuth+`<form class="wrap" data-form="onboard"><h2 style="margin-top:20px">Kies je gebruikersnaam</h2>${unameField()}
@@ -809,7 +820,7 @@ function vSummary(pg){
  const w=st.items.get(pg.id);if(!w)return '';
  return `<div class="hero" style="grid-template-columns:minmax(0,1fr) 120px;min-height:auto"><div><p style="margin:0;font-weight:600">Training klaar</p><h1>${esc(w.name)}</h1><p style="margin:8px 0 0">${dur((w.end-w.start)/1000)} · ${volfmt(wVol(w))} ${U()} · ${wSets(w)} sets</p></div><svg class="fig" data-anim="jump" viewBox="0 -14 200 204"></svg></div>
  <div class="wrap">${w.prs.length?`<div class="sec"><h2>${w.prs.length} nieuw${w.prs.length>1?'e':''} record${w.prs.length>1?'s':''}</h2></div><div class="card" style="border-color:var(--yel)">${w.prs.map(x=>`<div class="li"><span class="ico">${ic('trophy','style="width:24px;height:24px;fill:none;stroke:var(--yel);stroke-width:2"')}</span><span class="t"><b>${esc(ex(x.id).n)}</b><span class="sm">${esc(x.txt)}</span></span></div>`).join('')}</div>`:`<p class="mut">Geen nieuwe records deze keer: consistentie wint.</p>`}
- <p class="sm mut">Je vrienden zien deze training in je profiel.</p>
+ ${st.mode==='cloud'?'<p class="sm mut">Je vrienden zien deze training in je profiel.</p>':''}
  ${(pg.nb||[]).length?`<div class="sec"><h2>Nieuwe badge${pg.nb.length>1?'s':''}!</h2></div><div class="badges">${badgeState().filter(b=>pg.nb.includes(b.id)).map(badgeTile).join('')}</div>`:''}
  <button class="btn b full" style="margin-top:16px" data-a="share" data-id="${esc(w.id)}">${ic('share')} Deel als afbeelding</button>
  <div class="grid2" style="margin-top:10px"><button class="btn" data-a="wtoroutine" data-id="${esc(w.id)}">Opslaan als schema</button><button class="btn p" data-a="home">Klaar</button></div></div>`;
@@ -963,6 +974,7 @@ function rel(){
 }
 const big3=s=>['squat','bench','dead'].reduce((a,k)=>a+(s?.prs?.[k]?.e||0),0);
 function vFriends(){
+ if(st.mode==='guest')return top('Vrienden',false)+`<div class="wrap"><div class="card" style="text-align:center;padding:24px 18px"><h2>Samen trainen</h2><p style="margin:8px 0 16px">Maak een gratis account om vrienden toe te voegen, hun trainingen te zien in je feed, een 💪 te geven en mee te doen aan de weekuitdaging.</p><button class="btn p full" data-a="guestup">Account maken</button><p class="xs mut" style="margin:10px 0 0">Je trainingen als gast gaan mee naar je account.</p></div></div>`;
  const {inc:inc0}=rel(),un=unseenRx();
  if(st.ftab==='feed')markRxSeen();
  const tabs=`<div class="tabs">${[['feed','Feed'+(un&&st.ftab!=='feed'?` (${un})`:'')],['chal','Uitdaging'],['list','Vrienden'+(inc0.length?` (${inc0.length})`:'')]].map(([k,l])=>`<button class="${st.ftab===k?'on':''}" data-a="ftab" data-k="${k}" aria-pressed="${st.ftab===k}">${l}</button>`).join('')}</div>`;
@@ -1013,7 +1025,7 @@ function vMe(){
  const since=Date.now()-30*DAY,mc={};for(const w of ws)if(w.start>=since)for(const x of w.ex){const m=ex(x.id).m;mc[m]=(mc[m]||0)+x.sets.length}
  const mx=Math.max(1,...Object.values(mc));
  const byM={};for(const o of prs){const m=ex(o.id).m;(byM[m]=byM[m]||[]).push(o)}
- return top('Profiel',false,`<button class="ib" data-a="editprof" aria-label="Profiel bewerken">${ic('edit')}</button>`)+`<div class="wrap"><div class="card" style="display:flex;gap:14px;align-items:center">${av(p)}<div><h2>${esc(p.name)}</h2><span class="sm mut">@${esc(p.handle)} · ${esc(p.goal||'')}</span></div></div>
+ return top('Profiel',false,`<button class="ib" data-a="editprof" aria-label="Profiel bewerken">${ic('edit')}</button>`)+`<div class="wrap"><div class="card" style="display:flex;gap:14px;align-items:center">${av(p)}<div><h2>${esc(p.name)}</h2><span class="sm mut">${p.handle?'@'+esc(p.handle)+' · ':'Gast · '}${esc(p.goal||'')}</span></div></div>
  <div class="tiles"><div class="tile"><b>${ws.length}</b><span>trainingen</span></div><div class="tile"><b>${volfmt(ws.reduce((a,w)=>a+wVol(w),0))}</b><span>${U()} totaal</span></div><div class="tile"><b>${prs.length}</b><span>oefeningen met PR</span></div></div>
  <div class="sec"><h2>Persoonlijke records</h2><button class="btn sm" data-a="pradd">${ic('plus')} PR invullen</button></div>
  ${prs.length?Object.keys(byM).sort((a,b)=>MUSC.indexOf(a)-MUSC.indexOf(b)).map(m=>`<div class="card" style="padding:6px 14px"><p class="xs mut" style="margin:6px 0 0;font-weight:700">${esc(m)}</p>${byM[m].map(({id,b})=>{const e=ex(id);return `<button class="li" data-a="exopen" data-id="${esc(id)}"><span class="t"><b>${esc(e.n)}</b>${e.k==='wr'&&b.e1?`<span class="xs mut">1RM ≈ ${wfmt(b.e1)}</span>`:''}</span><b>${e.k==='wr'?wfmt(b.w)+' × '+b.wr:e.k==='r'?b.r+' reps':e.k==='t'?dur(b.s):b.d+' km'}</b></button>`}).join('')}</div>`).join(''):`<div class="card empty">Je records verschijnen hier automatisch zodra je traint. Je kan ook oude PR's invullen.</div>`}
@@ -1027,8 +1039,8 @@ function vMe(){
  <label class="l" for="s-a">Scherm aan houden tijdens training</label><select class="in" id="s-a" data-set="awake"><option value="1" ${settings().awake!=='0'?'selected':''}>Aan</option><option value="0" ${settings().awake==='0'?'selected':''}>Uit</option></select>
  ${!standalone()&&(installEvt||isIOS)?`<button class="btn b full" style="margin-top:14px" data-a="${installEvt?'install':'iosinstall'}">Zet op beginscherm</button>`:''}
  <button class="btn full" style="margin-top:14px" data-a="export">Kopieer al mijn gegevens (JSON)</button></div>
- <div class="sec"><h2>Account</h2></div><div class="card"><p class="sm mut" style="margin:0 0 12px">Ingelogd als ${esc(st.email||'')}</p><div class="grid2"><button class="btn" data-a="authmode" data-m="newpw">Wachtwoord wijzigen</button><button class="btn d" data-a="logout">Uitloggen</button></div></div>
- <p class="xs mut">Je trainingen zijn privé. Je records en je 8 laatste trainingen zijn alleen zichtbaar voor je vrienden; je gebruikersnaam en naam voor iedereen die ingelogd is.</p></div>`;
+ <div class="sec"><h2>Account</h2></div>${st.mode==='guest'?`<div class="card" style="border-color:var(--yel)"><b>Je gebruikt de app als gast</b><p class="sm" style="margin:6px 0 12px">Je gegevens staan alleen op dit toestel. Maak een gratis account om ze te bewaren, vrienden toe te voegen en mee te doen aan de weekuitdaging. Je trainingen gaan mee naar je account.</p><button class="btn p full" data-a="guestup">Account maken</button><button class="btn full" style="margin-top:8px" data-a="guestexit">Stoppen als gast</button></div>`:`<div class="card"><p class="sm mut" style="margin:0 0 12px">Ingelogd als ${esc(st.email||'')}</p><div class="grid2"><button class="btn" data-a="authmode" data-m="newpw">Wachtwoord wijzigen</button><button class="btn d" data-a="logout">Uitloggen</button></div></div>`}
+ <p class="xs mut">${st.mode==='guest'?'Let op: wis je je browsergegevens of gebruik je de app lang niet in Safari, dan kunnen je gegevens verdwijnen. Zet de app op je beginscherm of maak een account.':'Je trainingen zijn privé. Je records en je laatste trainingen zijn alleen zichtbaar voor je vrienden; je gebruikersnaam en naam voor iedereen die ingelogd is.'}</p></div>`;
 }
 function prForm(id){
  const e=id?ex(id):null;
@@ -1095,6 +1107,9 @@ document.addEventListener('click',async ev=>{
  case 'ftab':st.ftab=el.dataset.k;st.copen=null;render();scrollTo(0,0);break;
  case 'badges':push({type:'badges'});break;
  case 'bdg':badgeSheet(el.dataset.id);break;
+ case 'guest':startGuest();break;
+ case 'guestup':st.mode='auth';st.auth='register';st.stack=[];render();scrollTo(0,0);break;
+ case 'guestexit':confirmBox('Stoppen als gast?','Je gegevens blijven op dit toestel bewaard. Kies later opnieuw "Verder als gast" om verder te gaan.','Stoppen',()=>{setGuestPref(false);toAuth()},false);break;
  case 'welcomebadges':closeModal();st.stack=[];st.view='me';push({type:'badges'});break;
  case 'goaledit':{const g=+settings().goal||3;modal(`<h2>Weekdoel</h2><p class="sm mut" style="margin:4px 0 12px">Hoeveel keer wil je per week trainen?</p><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">${[1,2,3,4,5,6,7].map(v=>`<button class="btn ${v===g?'p':''}" style="padding:0" data-a="goalset" data-v="${v}">${v}</button>`).join('')}</div><button class="btn full" style="margin-top:14px" data-a="mclose">Sluiten</button>`);break}
  case 'goalset':await save('settings',{...settings(),t:'s',goal:+el.dataset.v});closeModal();render();toast('Weekdoel: '+el.dataset.v+'× per week');break;
@@ -1164,7 +1179,7 @@ document.addEventListener('click',async ev=>{
  case 'tool1rm':tool1rm();break;
  case 'toolplate':toolPlate();break;
  case 'export':{const data=JSON.stringify([...st.items.values()].filter(d=>d.t!=='a'),null,1);try{await navigator.clipboard.writeText(data);toast('Gegevens gekopieerd')}catch(e){modal(`<h2>Je gegevens</h2><textarea class="in" style="min-height:300px;font-size:12px" readonly>${esc(data)}</textarea><button class="btn full" style="margin-top:10px" data-a="mclose">Sluiten</button>`)}break}
- case 'editprof':{const p=myProfile();modal(`<form data-form="prof"><h2>Profiel bewerken</h2>${unameField(p.handle)}<label class="l" for="ep-n">Naam</label><input class="in" id="ep-n" name="n" required maxlength="40" value="${esc(p.name)}"><label class="l" for="ep-g">Doel</label><input class="in" id="ep-g" name="g" maxlength="40" value="${esc(p.goal||'')}"><label class="l" for="ep-b">Bio</label><input class="in" id="ep-b" name="b" maxlength="120" value="${esc(p.bio||'')}"><div class="row" style="margin-top:18px"><button type="button" class="btn" data-a="mclose">Annuleren</button><button class="btn p">Opslaan</button></div></form>`);break}
+ case 'editprof':{const p=myProfile();if(st.mode==='guest'){modal(`<form data-form="gprof"><h2>Profiel bewerken</h2><label class="l" for="ep-n">Naam</label><input class="in" id="ep-n" name="n" required maxlength="40" value="${esc(p.name)}"><label class="l" for="ep-g">Doel</label><input class="in" id="ep-g" name="g" maxlength="40" value="${esc(p.goal||'')}"><div class="row" style="margin-top:18px"><button type="button" class="btn" data-a="mclose">Annuleren</button><button class="btn p">Opslaan</button></div></form>`);break}modal(`<form data-form="prof"><h2>Profiel bewerken</h2>${unameField(p.handle)}<label class="l" for="ep-n">Naam</label><input class="in" id="ep-n" name="n" required maxlength="40" value="${esc(p.name)}"><label class="l" for="ep-g">Doel</label><input class="in" id="ep-g" name="g" maxlength="40" value="${esc(p.goal||'')}"><label class="l" for="ep-b">Bio</label><input class="in" id="ep-b" name="b" maxlength="120" value="${esc(p.bio||'')}"><div class="row" style="margin-top:18px"><button type="button" class="btn" data-a="mclose">Annuleren</button><button class="btn p">Opslaan</button></div></form>`);break}
  case 'copyhandle':try{await navigator.clipboard.writeText('@'+myProfile().handle);toast('Gekopieerd')}catch(e){toast('@'+myProfile().handle)}break;
  case 'fopen':push({type:'friend',id});break;
  case 'fadd':{if(myList().includes(id))return;el.disabled=true;try{await api.follow(id);st.follows.push({follower:st.uid,followee:id});toast(followers().includes(id)?'Jullie zijn nu vrienden':'Verzoek verstuurd');await refreshFriends();render()}catch(e){el.disabled=false;fail(e)}break}
@@ -1185,6 +1200,7 @@ function pickDone(pg){
 }
 document.addEventListener('input',ev=>{
  const el=ev.target,f=el.dataset.f,ik=el.dataset.in;
+ if(ik==='uname'){const v=unameNorm(el.value);if(v!==el.value)el.value=v;return}
  if(ik==='libq'){st.lib.q=el.value;$('#liblist').innerHTML=libList();return}
  if(ik==='pickq'){const pg=st.stack[st.stack.length-1];pg.q=el.value;$('#picklist').innerHTML=pickList(pg);return}
  if(ik==='fq'){st.fq=el.value;clearTimeout(st.fqT);st.fqT=setTimeout(async()=>{const q=st.fq.trim().toLowerCase().replace(/^@/,'');let res=[];if(q.length>=2){try{res=await api.searchProfiles(q)}catch(e){fail(e)}}if(q!==st.fq.trim().toLowerCase().replace(/^@/,''))return;st.fres=res;for(const p of res)st.profiles.set(p.uid,p);const {mutual,sent,inc}=rel();const box=$('#fres');if(box)box.innerHTML=fRes(res,mutual,sent,inc,(p,btn)=>`<div class="li">${av(p)}<button class="t" style="background:none;border:0;text-align:start;padding:0" data-a="fopen" data-id="${esc(p.uid)}"><b>${esc(p.name)}</b><span class="xs mut">@${esc(p.handle)}</span></button>${btn}</div>`,q)},250);return}
@@ -1213,7 +1229,7 @@ document.addEventListener('submit',async ev=>{
  const f=ev.target,t=f.dataset.form;if(!t)return;ev.preventDefault();
  const d=Object.fromEntries(new FormData(f));
  const btn=f.querySelector('button:not([type=button])');const busy=v=>{if(btn){btn.disabled=v}};
- const uname=()=>{const h=(d.u||'').trim().toLowerCase().replace(/^@/,'');if(!/^[a-z0-9_.]{3,20}$/.test(h)){toast('Gebruikersnaam: 3–20 tekens, kleine letters, cijfers, _ of .');return null}return h};
+ const uname=()=>{const h=unameNorm(d.u);if(h.length<3){toast('Kies een gebruikersnaam van minstens 3 letters of cijfers.');return null}return h};
  const authErr=e=>{const m=String(e&&e.message||'');toast(/invalid login/i.test(m)?'E-mail of wachtwoord klopt niet.':/not confirmed/i.test(m)?'Bevestig eerst je e-mailadres via de link in je mailbox.':/already registered/i.test(m)?'Er bestaat al een account met dit e-mailadres.':/password/i.test(m)?'Kies een sterker wachtwoord (minstens 8 tekens).':/rate|security purposes/i.test(m)?'Even wachten en opnieuw proberen.':/duplicate|unique|profiles_username/i.test(m)?'Deze gebruikersnaam is al bezet.':'Er ging iets mis: '+m,5000)};
  if(t==='login'){busy(true);try{await api.signIn(d.e.trim(),d.p)}catch(e){authErr(e)}busy(false)}
  if(t==='register'){
@@ -1230,6 +1246,7 @@ document.addEventListener('submit',async ev=>{
   try{if(!await api.usernameAvailable(h)){toast('Deze gebruikersnaam is al bezet.');busy(false);return}
    const p=await api.createProfile(h,d.n.trim().slice(0,40));st.profiles.set(st.uid,p);render();pushStats();toast('Welkom bij Fit Journey, '+p.name+'!')}catch(e){authErr(e);busy(false)}
  }
+ if(t==='gprof'){await save('settings',{...settings(),t:'s',gname:d.n.trim().slice(0,40),ggoal:(d.g||'').slice(0,40)});closeModal();render();return}
  if(t==='prof'){
   const h=uname();if(!h)return;const cur=myProfile();busy(true);
   try{if(h!==cur.handle&&!await api.usernameAvailable(h)){toast('Deze gebruikersnaam is al bezet.');busy(false);return}
@@ -1289,7 +1306,26 @@ async function loadAll(uid){
   try{api.subscribeReactions(async r=>{if(!r||r.author===st.uid)return;await refreshFriends();toast(pname(r.author)+(r.kind==='like'?' gaf je training een 💪':' reageerde: '+String(r.body).slice(0,60)),4000);rerenderSoft()})}catch(e){}
   api.subscribeFollows(async()=>{const before=rel().inc.length;await refreshFriends();if(rel().inc.length>before)toast('Nieuw vriendschapsverzoek');rerenderSoft()});
   pushStats();
+  setTimeout(offerGuestMerge,1200);
  }catch(e){console.error(e);$('#main').innerHTML=`<div class="wrap" style="padding-top:30vh;text-align:center"><h1>Fit Journey</h1><p class="mut">Je gegevens konden niet geladen worden. Controleer je internetverbinding.</p><button class="btn" onclick="location.reload()">Opnieuw proberen</button></div>`;loadedFor=null}
+}
+function startGuest(){
+ setGuestPref(true);loadedFor=null;
+ Object.assign(st,{mode:'guest',uid:'guest',items:new Map(guestLoad()),ok:{priv:true,prof:true},stack:[],view:'home',active:null,welcomeShown:true});
+ const a=st.items.get('active');if(a)st.active=clone({...a,t:'w'});
+ exCache=null;render();scrollTo(0,0);
+}
+async function offerGuestMerge(){
+ if($('#modal').innerHTML||st.mode!=='cloud'){if(st.mode==='cloud')setTimeout(offerGuestMerge,1500);return}
+ const g=guestLoad().filter(([k,v])=>v&&['w','r','x','p','b','m'].includes(v.t));
+ if(!g.length)return;
+ const n=g.filter(([k,v])=>v.t==='w').length,key='fj.merged.'+st.uid;
+ try{if(localStorage.getItem(key))return;localStorage.setItem(key,'asked')}catch(e){}
+ confirmBox('Gastgegevens overzetten?',`Je hebt als gast ${n} ${n===1?'training':'trainingen'}${g.length>n?' en andere gegevens (schema\'s, PR\'s, metingen)':''} op dit toestel. Wil je die toevoegen aan je account?`,'Overzetten',async()=>{
+  for(const [id,v] of g)if(!st.items.has(id))await save(id,v);
+  try{localStorage.removeItem(GK)}catch(e){}
+  exCache=null;render();pushStats();toast(`${n} ${n===1?'training':'trainingen'} overgezet naar je account`);
+ },false);
 }
 function toAuth(mode='login'){
  st.recovering=false;
@@ -1299,13 +1335,13 @@ function toAuth(mode='login'){
 }
 async function boot(){
  if(/type=recovery/.test(location.hash+location.search))st.recovering=true;
- if(!api.configured){st.mode='auth';st.auth='config';render();return}
+ if(!api.configured){if(isGuestPref())startGuest();else{st.mode='auth';st.auth='config';render()}return}
  api.onAuth((ev,uid,email)=>{
   if(ev==='PASSWORD_RECOVERY'){st.recovering=true;st.auth='newpw';st.uid=uid;st.email=email||'';setTimeout(()=>loadAll(uid),0);render();return}
-  if(ev==='SIGNED_OUT'||!uid){toAuth();return}
-  if(ev==='SIGNED_IN'||ev==='INITIAL_SESSION'){st.email=email||'';setTimeout(()=>loadAll(uid),0)}
+  if(ev==='SIGNED_OUT'||!uid){if(isGuestPref()){if(st.mode!=='guest')startGuest()}else if(st.mode!=='guest')toAuth();return}
+  if(ev==='SIGNED_IN'||ev==='INITIAL_SESSION'){setGuestPref(false);st.email=email||'';setTimeout(()=>loadAll(uid),0)}
  });
  const uid=await api.getUserId();
- if(!uid&&st.mode==='loading')toAuth();
+ if(!uid&&st.mode==='loading'){if(isGuestPref())startGuest();else toAuth()}
 }
 boot();
