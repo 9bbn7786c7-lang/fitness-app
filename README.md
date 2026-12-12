@@ -75,6 +75,7 @@ npm run dev             # http://localhost:5173
 Nieuwe functies die een databasewijziging nodig hebben, staan in `supabase/migrations/`. Plak zo'n bestand in **Supabase → SQL Editor** en klik **Run**. Je mag ze veilig meer dan één keer uitvoeren.
 
 - `002_feed_reacties.sql`: likes en reacties in de vriendenfeed
+- `003_hoofdletters_gebruikersnaam.sql`: hoofdletters in gebruikersnamen
 
 ## Op je gsm
 

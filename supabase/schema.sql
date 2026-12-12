@@ -3,7 +3,7 @@
 -- ---------- profielen ----------
 create table if not exists public.profiles (
   id uuid primary key references auth.users on delete cascade,
-  username text not null check (username ~ '^[a-z0-9_.]{3,20}$'),
+  username text not null check (username ~ '^[A-Za-z0-9_.]{3,20}$'),
   name text not null default '' check (char_length(name) <= 40),
   goal text not null default '' check (char_length(goal) <= 40),
   bio text not null default '' check (char_length(bio) <= 160),
@@ -25,7 +25,7 @@ returns trigger language plpgsql security definer set search_path = '' as $$
 begin
   if new.raw_user_meta_data ? 'username' then
     insert into public.profiles (id, username, name)
-    values (new.id, lower(new.raw_user_meta_data->>'username'), coalesce(new.raw_user_meta_data->>'name', ''));
+    values (new.id, new.raw_user_meta_data->>'username', coalesce(new.raw_user_meta_data->>'name', ''));
   end if;
   return new;
 end $$;

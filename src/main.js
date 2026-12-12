@@ -487,8 +487,8 @@ addEventListener('popstate',()=>{if(skipPop){skipPop--;return}if($('#modal').inn
 
 /* ---------- onboarding ---------- */
 const heroAuth=`<div class="hero" style="grid-template-columns:minmax(0,1fr) 150px;min-height:auto"><div><h1>Fit Journey</h1><p style="margin:6px 0 0;font-size:18px">Log je sets, breek je records en train samen met je vrienden.</p></div><svg class="fig" data-anim="sq" viewBox="0 -14 200 204" style="max-height:190px"></svg></div>`;
-const unameNorm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/^@/,'').replace(/[\s-]+/g,'').replace(/[^a-z0-9_.]/g,'').slice(0,20);
-const unameField=(v='')=>`<label class="l" for="au-u">Gebruikersnaam</label><input class="in" id="au-u" name="u" required minlength="3" maxlength="20" placeholder="bv. jonas123" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" data-in="uname" value="${esc(v)}"><p class="xs mut" style="margin:4px 0 0">3 tot 20 letters of cijfers, bv. <b>jonas</b> of <b>sara2008</b>. Hiermee vinden vrienden je.</p>`;
+const unameNorm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^@/,'').replace(/[\s-]+/g,'').replace(/[^A-Za-z0-9_.]/g,'').slice(0,20);
+const unameField=(v='')=>`<label class="l" for="au-u">Gebruikersnaam</label><input class="in" id="au-u" name="u" required minlength="3" maxlength="20" placeholder="bv. jonas123" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" data-in="uname" value="${esc(v)}"><p class="xs mut" style="margin:4px 0 0">3 tot 20 letters of cijfers, bv. <b>Jonas</b> of <b>sara2008</b>. Hoofdletters mogen. Hiermee vinden vrienden je.</p>`;
 function vAuth(){
  const m=st.auth;
  const sw=(t,l)=>`<button type="button" class="btn sm" style="background:none;color:var(--blue);padding:0" data-a="authmode" data-m="${t}">${l}</button>`;
@@ -1230,7 +1230,7 @@ document.addEventListener('submit',async ev=>{
  const d=Object.fromEntries(new FormData(f));
  const btn=f.querySelector('button:not([type=button])');const busy=v=>{if(btn){btn.disabled=v}};
  const uname=()=>{const h=unameNorm(d.u);if(h.length<3){toast('Kies een gebruikersnaam van minstens 3 letters of cijfers.');return null}return h};
- const authErr=e=>{const m=String(e&&e.message||'');toast(/invalid login/i.test(m)?'E-mail of wachtwoord klopt niet.':/not confirmed/i.test(m)?'Bevestig eerst je e-mailadres via de link in je mailbox.':/already registered/i.test(m)?'Er bestaat al een account met dit e-mailadres.':/password/i.test(m)?'Kies een sterker wachtwoord (minstens 8 tekens).':/rate|security purposes/i.test(m)?'Even wachten en opnieuw proberen.':/duplicate|unique|profiles_username/i.test(m)?'Deze gebruikersnaam is al bezet.':'Er ging iets mis: '+m,5000)};
+ const authErr=e=>{const m=String(e&&e.message||'');toast(/invalid login/i.test(m)?'E-mail of wachtwoord klopt niet.':/not confirmed/i.test(m)?'Bevestig eerst je e-mailadres via de link in je mailbox.':/already registered/i.test(m)?'Er bestaat al een account met dit e-mailadres.':/password/i.test(m)?'Kies een sterker wachtwoord (minstens 8 tekens).':/rate|security purposes/i.test(m)?'Even wachten en opnieuw proberen.':/profiles_username_check/i.test(m)?'Gebruikersnaam niet toegestaan: gebruik letters en cijfers.':/duplicate|unique|profiles_username/i.test(m)?'Deze gebruikersnaam is al bezet.':'Er ging iets mis: '+m,5000)};
  if(t==='login'){busy(true);try{await api.signIn(d.e.trim(),d.p)}catch(e){authErr(e)}busy(false)}
  if(t==='register'){
   const h=uname();if(!h)return;busy(true);
@@ -1249,7 +1249,7 @@ document.addEventListener('submit',async ev=>{
  if(t==='gprof'){await save('settings',{...settings(),t:'s',gname:d.n.trim().slice(0,40),ggoal:(d.g||'').slice(0,40)});closeModal();render();return}
  if(t==='prof'){
   const h=uname();if(!h)return;const cur=myProfile();busy(true);
-  try{if(h!==cur.handle&&!await api.usernameAvailable(h)){toast('Deze gebruikersnaam is al bezet.');busy(false);return}
+  try{if(h.toLowerCase()!==cur.handle.toLowerCase()&&!await api.usernameAvailable(h)){toast('Deze gebruikersnaam is al bezet.');busy(false);return}
    const p=await api.updateProfile({...cur,handle:h,name:d.n.trim().slice(0,40),goal:(d.g||'').slice(0,40),bio:(d.b||'').slice(0,120)});st.profiles.set(st.uid,p);closeModal();render();toast('Profiel opgeslagen')}catch(e){authErr(e);busy(false)}
  }
  if(t==='pr'){
