@@ -365,23 +365,27 @@ let outbox={},flushing=false,flushFailed=false,cacheT=0;
 const kOB=()=>'ijzer.outbox.'+st.uid,kC=()=>'ijzer.cache.'+st.uid,kP=()=>'ijzer.prof.'+st.uid;
 function obLoad(){try{outbox=JSON.parse(localStorage.getItem(kOB())||'{}')}catch(e){outbox={}}}
 function obSave(){try{localStorage.setItem(kOB(),JSON.stringify(outbox))}catch(e){}}
+function cacheNow(){clearTimeout(cacheT);if(st.mode!=='cloud'||!st.uid)return;try{localStorage.setItem(kC(),JSON.stringify([...st.items]))}catch(e){}}
 function cacheItems(){clearTimeout(cacheT);cacheT=setTimeout(()=>{try{localStorage.setItem(kC(),JSON.stringify([...st.items]))}catch(e){}},500)}
 function updateSync(){const n=Object.keys(outbox).length,el=$('#sync');if(!el)return;el.innerHTML=n&&(flushFailed||navigator.onLine===false)?`<span class="pill" role="status">Offline · ${n} ${n===1?'wijziging wacht':'wijzigingen wachten'}</span>`:''}
+let wasOffline=false;
 async function flush(){
  if(flushing||!st.uid||st.mode==='guest')return;flushing=true;
  try{for(const [id,o] of Object.entries(outbox)){
   try{o.del?await api.deleteItem(id):await api.saveItem(id,o.data);flushFailed=false;if(outbox[id]===o){delete outbox[id];obSave()}}
-  catch(e){flushFailed=true;console.warn('sync',e);break}}}
- finally{flushing=false;updateSync();if(!flushFailed&&Object.keys(outbox).length)setTimeout(flush,50)}
+  catch(e){flushFailed=true;wasOffline=true;console.warn('sync',e);break}}}
+ finally{flushing=false;updateSync();const left=Object.keys(outbox).length;if(!flushFailed&&left)setTimeout(flush,50);
+  if(!flushFailed&&!left&&wasOffline){wasOffline=false;toast('Weer online: alles is geüpload ✓',3000);pushStats();refreshFriends().then(rerenderSoft)}}
 }
 setInterval(()=>{if(Object.keys(outbox).length)flush()},15000);
-addEventListener('online',flush);addEventListener('offline',updateSync);
+addEventListener('online',()=>setTimeout(flush,800));addEventListener('offline',()=>{wasOffline=true;updateSync()});
 /* Gastmodus: alles blijft in localStorage op dit toestel */
 const GK='fj.guest',GM='fj.mode';
 const isGuestPref=()=>{try{return localStorage.getItem(GM)==='guest'}catch(e){return false}};
 const setGuestPref=v=>{try{v?localStorage.setItem(GM,'guest'):localStorage.removeItem(GM)}catch(e){}};
 function guestLoad(){try{return JSON.parse(localStorage.getItem(GK)||'[]')}catch(e){return []}}
 let guestT=0;
+function guestNow(){clearTimeout(guestT);if(st.mode!=='guest')return;try{localStorage.setItem(GK,JSON.stringify([...st.items]))}catch(e){}}
 function guestSave(){clearTimeout(guestT);guestT=setTimeout(()=>{try{localStorage.setItem(GK,JSON.stringify([...st.items]))}catch(e){toast('Opslaan op dit toestel lukt niet: de opslag is vol.',5000)}},200)}
 async function save(id,data){if(st.mode==='guest'){st.items.set(id,data);guestSave();return true}st.items.set(id,data);outbox[id]={data};obSave();cacheItems();flush();return true}
 async function remove(id){if(st.mode==='guest'){st.items.delete(id);guestSave();return true}st.items.delete(id);outbox[id]={del:true};obSave();cacheItems();flush();return true}
@@ -454,6 +458,25 @@ const myProfile=()=>st.mode==='guest'?{uid:'guest',handle:'',name:st.items.get('
 const isApp=()=>st.mode==='cloud'||st.mode==='guest';
 
 /* ---------- render ---------- */
+/* Verder waar je was: scherm, scrollpositie en rusttimer onthouden */
+const kUI=()=>'fj.ui.'+st.uid;
+const UIPAGES=['workout','exercise','wdetail','badges','friend','summary'];
+function saveUI(){
+ if(!isApp()||!st.uid||!st.ok.priv)return;
+ try{localStorage.setItem(kUI(),JSON.stringify({view:st.view,ftab:st.ftab,stack:st.stack.filter(p=>UIPAGES.includes(p.type)).map(p=>({type:p.type,id:p.id,nb:p.nb})),y:Math.round(scrollY),rest:rest.end>Date.now()?{end:rest.end,total:rest.total}:null,t:Date.now()}))}catch(e){}
+}
+function restoreUI(){
+ let u=null;try{u=JSON.parse(localStorage.getItem(kUI())||'null')}catch(e){}
+ if(!u||Date.now()-u.t>24*3600e3){if(st.active)st.stack=[{type:'workout'}];return}
+ st.view=['home','hist','lib','friends','me'].includes(u.view)?u.view:'home';st.ftab=u.ftab||'feed';
+ st.stack=(u.stack||[]).filter(p=>UIPAGES.includes(p.type)&&(p.type!=='workout'||st.active)&&(!['wdetail','summary'].includes(p.type)||st.items.has(p.id)));
+ if(u.rest&&u.rest.end>Date.now()&&st.active){rest.end=u.rest.end;rest.total=u.rest.total}
+ st.stack.forEach((p,i)=>{try{history.pushState({ij:i+1},'')}catch(e){}});
+ st._restoreY=u.y||0;
+}
+let uiT=0;addEventListener('scroll',()=>{clearTimeout(uiT);uiT=setTimeout(saveUI,400)},{passive:true});
+function leaving(){if(st.active)saveActiveNow();cacheNow();guestNow();saveUI()}
+addEventListener('pagehide',leaving);
 function render(){
  const main=$('#main');
  if(st.mode==='loading'){return}
@@ -470,6 +493,8 @@ function render(){
  nav.innerHTML=`<div>${[['home','Home'],['hist','Historie'],['lib','Oefeningen'],['friends','Vrienden'],['me','Profiel']].map(([k,l])=>`<button class="${!pg&&st.view===k?'on':''}" data-a="tab" data-v="${k}" aria-label="${l}${k==='friends'&&nb?`, ${nb} nieuw`:''}">${ic(k)}<span>${l}</span>${k==='friends'&&nb?`<i class="nb">${nb}</i>`:''}</button>`).join('')}</div>`;
  renderFloat();updateSync();syncWake();
  drawCharts();animate();
+ if(st._restoreY!=null&&st.ok.priv){const y=st._restoreY;st._restoreY=null;requestAnimationFrame(()=>requestAnimationFrame(()=>scrollTo(0,y)))}
+ saveUI();
 }
 function renderFloat(){
  const pg=st.stack[st.stack.length-1];
@@ -849,7 +874,7 @@ function syncWake(){
  if(want&&!wl&&'wakeLock' in navigator){wl='pending';navigator.wakeLock.request('screen').then(l=>{wl=l;l.addEventListener('release',()=>{wl=null})}).catch(()=>{wl=null})}
  else if(!want&&wl&&wl!=='pending'){wl.release().catch(()=>{});wl=null}
 }
-document.addEventListener('visibilitychange',()=>{syncWake();if(document.visibilityState==='visible'&&st.mode==='cloud'&&st.uid){tickClock();flush();refreshFriends().then(rerenderSoft)}else if(st.active)saveActiveNow()});
+document.addEventListener('visibilitychange',()=>{syncWake();if(document.visibilityState==='visible'){tickClock();if(st.mode==='cloud'&&st.uid){flush();refreshFriends().then(rerenderSoft)}}else leaving()});
 /* Veeg een set naar links om hem te verwijderen */
 let swp=null;
 document.addEventListener('touchstart',e=>{const r=e.target.closest('.set[data-row]');if(!r||e.touches.length>1)return;swp={r,x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,lock:null}},{passive:true});
@@ -864,7 +889,7 @@ if('serviceWorker' in navigator&&import.meta.env.PROD)addEventListener('load',()
 /* ---------- rest timer ---------- */
 const rest={end:0,total:0};let actx=null;
 const restOn=()=>settings().restOn!==false&&+settings().rest>0;
-function startRest(){const r=+settings().rest;if(!restOn())return;rest.total=r*1000;rest.end=Date.now()+rest.total;renderFloat()}
+function startRest(){const r=+settings().rest;if(!restOn())return;rest.total=r*1000;rest.end=Date.now()+rest.total;renderFloat();saveUI()}
 function beep(){try{if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.2;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.25);setTimeout(()=>{const o2=actx.createOscillator();o2.frequency.value=1175;o2.connect(g);o2.start();o2.stop(actx.currentTime+.3)},300)}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
 function tickClock(){
  if(st.active)document.querySelectorAll('[data-elapsed]').forEach(el=>el.textContent=clock((Date.now()-st.active.start)/1000));
@@ -1161,7 +1186,7 @@ document.addEventListener('click',async ev=>{
   const open=st.active.ex.reduce((n,x)=>n+x.sets.filter(s=>!s.done).length,0);
   if(open)confirmBox('Training afronden?',`${open} set${open>1?'s zijn':' is'} niet afgevinkt. Ingevulde sets worden bewaard, lege sets niet.`,'Afronden',finish,false);else finish();break}
  case 'discard':confirmBox('Training annuleren?','Alles wat je in deze training hebt ingevuld wordt verwijderd.','Annuleer training',async()=>{st.closed=st.active.id;st.active=null;rest.end=0;st.stack=[];await remove('active');render()});break;
- case 'rest':{const d=el.dataset.d;if(d==='x')rest.end=0;else{rest.end+=+d*1000;rest.total=Math.max(rest.total,rest.end-Date.now())}renderFloat();break}
+ case 'rest':{const d=el.dataset.d;if(d==='x')rest.end=0;else{rest.end+=+d*1000;rest.total=Math.max(rest.total,rest.end-Date.now())}renderFloat();saveUI();break}
  case 'wdel':confirmBox('Training verwijderen?','Dit kan niet ongedaan gemaakt worden.','Verwijder',async()=>{await remove(id);popPage();render();pushStats()});break;
  case 'wrepeat':{const w=st.items.get(id);startWorkout(w.name,w.ex.map(x=>({id:x.id,...(x.ss?{ss:x.ss}:{}),sets:x.sets.map(()=>newSet())})));break}
  case 'wtoroutine':{const w=st.items.get(id);push({type:'routine',r:{id:nid('r'),t:'r',name:w.name,ex:w.ex.map(x=>({id:x.id,...(x.ss?{ss:x.ss}:{}),n:x.sets.length,r:x.sets[0]?.r||''}))}});break}
@@ -1194,7 +1219,7 @@ document.addEventListener('click',async ev=>{
  case 'iosinstall':modal(`<h2>Op je beginscherm zetten</h2><ol class="steps"><li>Open deze pagina in Safari.</li><li>Tik onderaan op het Deel-icoon.</li><li>Scrol en kies “Zet op beginscherm”.</li><li>Tik op “Voeg toe”. Fit Journey opent nu schermvullend als app.</li></ol><button class="btn full" data-a="mclose">Begrepen</button>`);break;
  case 'noinstall':try{localStorage.setItem('ijzer.noinstall','1')}catch(e){}render();break;
  case 'authmode':if(el.dataset.m==='back'){st.mode='cloud';st.recovering=false}else{st.auth=el.dataset.m;if(st.uid&&el.dataset.m==='newpw')st.mode='auth'}render();scrollTo(0,0);break;
- case 'logout':confirmBox('Uitloggen?','Een lopende training blijft bewaard in je account.','Uitloggen',async()=>{saveActiveNow();await api.signOut()},false);break;
+ case 'logout':confirmBox('Uitloggen?','Een lopende training blijft bewaard in je account.','Uitloggen',async()=>{saveActiveNow();try{localStorage.removeItem('fj.last');localStorage.removeItem(kUI())}catch(e){}await api.signOut()},false);break;
  }
 });
 function pickDone(pg){
@@ -1299,15 +1324,17 @@ async function loadAll(uid){
  try{
   obLoad();
   let rows,profs,offline=false;
-  try{[rows,profs]=await Promise.all([api.loadItems(),api.getProfiles([uid])])}
+  const slowNet=new Promise((_,rej)=>setTimeout(()=>rej(new Error('traag netwerk')),localStorage.getItem(kC())?7000:30000));
+  try{if(navigator.onLine===false&&localStorage.getItem(kC()))throw new Error('offline');[rows,profs]=await Promise.race([Promise.all([api.loadItems(),api.getProfiles([uid])]),slowNet])}
   catch(e){const c=localStorage.getItem(kC()),p=localStorage.getItem(kP());if(!c||!p)throw e;rows=JSON.parse(c).map(([id,data])=>({id,data}));profs=JSON.parse(p);offline=true}
   st.items=new Map(rows.map(r=>[r.id,r.data]));
   for(const [id,o] of Object.entries(outbox))o.del?st.items.delete(id):st.items.set(id,o.data);
   exCache=null;cacheItems();
   if(profs[0]){st.profiles.set(uid,profs[0]);try{localStorage.setItem(kP(),JSON.stringify([profs[0]]))}catch(e){}}
-  if(offline){flushFailed=true;toast('Geen internet: je werkt met de gegevens op dit toestel.',4000)}else flush();
+  try{localStorage.setItem('fj.last',JSON.stringify({uid,email:st.email||''}))}catch(e){}
+  if(offline){flushFailed=true;wasOffline=true;toast('Geen internet: je werkt verder op dit toestel. Alles wordt geüpload zodra je verbinding hebt.',4500)}else flush();
   const a=st.items.get('active');if(a&&!st.active)st.active=clone({...a,t:'w'});
-  st.ok={priv:true,prof:true};render();
+  st.ok={priv:true,prof:true};restoreUI();render();
   await refreshFriends();rerenderSoft();
   try{api.subscribeReactions(async r=>{if(!r||r.author===st.uid)return;await refreshFriends();toast(pname(r.author)+(r.kind==='like'?' gaf je training een 💪':' reageerde: '+String(r.body).slice(0,60)),4000);rerenderSoft()})}catch(e){}
   api.subscribeFollows(async()=>{const before=rel().inc.length;await refreshFriends();if(rel().inc.length>before)toast('Nieuw vriendschapsverzoek');rerenderSoft()});
@@ -1319,7 +1346,7 @@ function startGuest(){
  setGuestPref(true);loadedFor=null;
  Object.assign(st,{mode:'guest',uid:'guest',items:new Map(guestLoad()),ok:{priv:true,prof:true},stack:[],view:'home',active:null,welcomeShown:true});
  const a=st.items.get('active');if(a)st.active=clone({...a,t:'w'});
- exCache=null;render();scrollTo(0,0);
+ exCache=null;restoreUI();render();
 }
 async function offerGuestMerge(){
  if($('#modal').innerHTML||st.mode!=='cloud'){if(st.mode==='cloud')setTimeout(offerGuestMerge,1500);return}
@@ -1344,6 +1371,7 @@ async function boot(){
  if(!api.configured){if(isGuestPref())startGuest();else{st.mode='auth';st.auth='config';render()}return}
  api.onAuth((ev,uid,email)=>{
   if(ev==='PASSWORD_RECOVERY'){st.recovering=true;st.auth='newpw';st.uid=uid;st.email=email||'';setTimeout(()=>loadAll(uid),0);render();return}
+  if(!uid&&ev!=='SIGNED_OUT'&&navigator.onLine===false){let last=null;try{last=JSON.parse(localStorage.getItem('fj.last')||'null')}catch(e){}if(last&&localStorage.getItem('ijzer.cache.'+last.uid)){st.email=last.email||'';setTimeout(()=>loadAll(last.uid),0);return}}
   if(ev==='SIGNED_OUT'||!uid){if(isGuestPref()){if(st.mode!=='guest')startGuest()}else if(st.mode!=='guest')toAuth();return}
   if(ev==='SIGNED_IN'||ev==='INITIAL_SESSION'){setGuestPref(false);st.email=email||'';setTimeout(()=>loadAll(uid),0)}
  });
