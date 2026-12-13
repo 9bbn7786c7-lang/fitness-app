@@ -201,6 +201,10 @@ svg.lc{width:100%;height:170px;display:block}
 
 <style>
 /* gsm-afwerking */
+.sw{width:54px;height:32px;border-radius:16px;border:0;background:var(--line);position:relative;padding:0;transition:background .15s}
+.sw i{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}
+.sw.on{background:var(--grn)}.sw.on i{transform:translateX(22px)}
+
 .btn{line-height:1.15;text-align:center}
 .tile b{font-size:clamp(22px,7.6vw,30px);overflow-wrap:anywhere}
 .sec{flex-wrap:wrap;row-gap:4px}

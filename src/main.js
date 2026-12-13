@@ -863,7 +863,8 @@ if('serviceWorker' in navigator&&import.meta.env.PROD)addEventListener('load',()
 
 /* ---------- rest timer ---------- */
 const rest={end:0,total:0};let actx=null;
-function startRest(){const r=settings().rest;if(!r)return;rest.total=r*1000;rest.end=Date.now()+rest.total;renderFloat()}
+const restOn=()=>settings().restOn!==false&&+settings().rest>0;
+function startRest(){const r=+settings().rest;if(!restOn())return;rest.total=r*1000;rest.end=Date.now()+rest.total;renderFloat()}
 function beep(){try{if(!actx)return;const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.2;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+.25);setTimeout(()=>{const o2=actx.createOscillator();o2.frequency.value=1175;o2.connect(g);o2.start();o2.stop(actx.currentTime+.3)},300)}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
 function tickClock(){
  if(st.active)document.querySelectorAll('[data-elapsed]').forEach(el=>el.textContent=clock((Date.now()-st.active.start)/1000));
@@ -1035,7 +1036,10 @@ function vMe(){
  ${vBody()}
  <div class="sec"><h2>Mijn materiaal</h2><button class="btn sm" data-a="eqedit">Aanpassen</button></div><div class="card"><p style="margin:0">${esc(eqSummary())}</p>${filtering()?`<p class="sm mut" style="margin:6px 0 0">${allEx().filter(avail).length} oefeningen beschikbaar. Iets bijgekocht? Tik op Aanpassen.</p>`:''}</div>
  <div class="sec"><h2>Tools</h2></div><div class="grid2"><button class="btn" data-a="tool1rm">${ic('calc')} 1RM-calculator</button><button class="btn" data-a="toolplate">Schijven&shy;calculator</button></div>
- <div class="sec"><h2>Instellingen</h2></div><div class="card"><div class="grid2"><div><label class="l" for="s-u" style="margin-top:0">Eenheid</label><select class="in" id="s-u" data-set="unit"><option value="kg" ${set.unit==='kg'?'selected':''}>kg</option><option value="lb" ${set.unit==='lb'?'selected':''}>lb</option></select></div><div><label class="l" for="s-r" style="margin-top:0">Rusttimer</label><select class="in" id="s-r" data-set="rest">${[0,30,45,60,90,120,150,180,240,300].map(v=>`<option value="${v}" ${+set.rest===v?'selected':''}>${v?dur(v):'Uit'}</option>`).join('')}</select></div></div>
+ <div class="sec"><h2>Instellingen</h2></div><div class="card">
+ <div class="row" style="justify-content:space-between"><div><b>Rusttimer</b><br><span class="sm mut">${restOn()?'Start automatisch na elke set':'Staat uit'}</span></div><button class="sw ${restOn()?'on':''}" style="flex:none" data-a="resttog" role="switch" aria-checked="${restOn()}" aria-label="Rusttimer aan of uit"><i></i></button></div>
+ ${restOn()?`<label class="l" for="s-r">Rusttijd</label><select class="in" id="s-r" data-set="rest">${[30,45,60,75,90,120,150,180,240,300].map(v=>`<option value="${v}" ${+set.rest===v?'selected':''}>${dur(v)}</option>`).join('')}</select>`:''}
+ <label class="l" for="s-u">Eenheid</label><select class="in" id="s-u" data-set="unit"><option value="kg" ${set.unit==='kg'?'selected':''}>kg</option><option value="lb" ${set.unit==='lb'?'selected':''}>lb</option></select>
  <label class="l" for="s-g">Weekdoel</label><select class="in" id="s-g" data-set="goal">${[1,2,3,4,5,6,7].map(v=>`<option value="${v}" ${+set.goal===v?'selected':''}>${v} ${v===1?'training':'trainingen'} per week</option>`).join('')}</select>
  <label class="l" for="s-a">Scherm aan houden tijdens training</label><select class="in" id="s-a" data-set="awake"><option value="1" ${settings().awake!=='0'?'selected':''}>Aan</option><option value="0" ${settings().awake==='0'?'selected':''}>Uit</option></select>
  ${!standalone()&&(installEvt||isIOS)?`<button class="btn b full" style="margin-top:14px" data-a="${installEvt?'install':'iosinstall'}">Zet op beginscherm</button>`:''}
@@ -1108,6 +1112,7 @@ document.addEventListener('click',async ev=>{
  case 'ftab':st.ftab=el.dataset.k;st.copen=null;render();scrollTo(0,0);break;
  case 'badges':push({type:'badges'});break;
  case 'bdg':badgeSheet(el.dataset.id);break;
+ case 'resttog':{const on=!restOn(),cur=settings();await save('settings',{...cur,t:'s',restOn:on,rest:on&&!(+cur.rest>0)?90:cur.rest});if(!on){rest.end=0;renderFloat()}buzz(10);render();toast(on?'Rusttimer staat aan':'Rusttimer staat uit');break}
  case 'guest':startGuest();break;
  case 'guestup':st.mode='auth';st.auth='register';st.stack=[];render();scrollTo(0,0);break;
  case 'guestexit':confirmBox('Stoppen als gast?','Je gegevens blijven op dit toestel bewaard. Kies later opnieuw "Verder als gast" om verder te gaan.','Stoppen',()=>{setGuestPref(false);toAuth()},false);break;
