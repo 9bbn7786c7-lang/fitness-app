@@ -445,7 +445,7 @@ async function pushStats(){
 
 /* ---------- ui primitives ---------- */
 let toastT=0;
-function toast(msg,ms=2600){const el=$('#toast');el.innerHTML=`<div class="toast" role="status">${esc(msg)}</div>`;clearTimeout(toastT);toastT=setTimeout(()=>el.innerHTML='',ms)}
+function toast(msg,ms=2600,act){const el=$('#toast');el.innerHTML=`<div class="toast" role="status"${act?' style="display:flex;align-items:center;gap:12px;pointer-events:auto"':''}><span>${esc(msg)}</span>${act?`<button class="btn sm" style="flex:none;background:rgba(127,127,127,.25);color:inherit" data-a="${act.a}">${esc(act.label)}</button>`:''}</div>`;clearTimeout(toastT);toastT=setTimeout(()=>el.innerHTML='',ms)}
 let modalCb=null;
 function modal(html,cb){if(!$('#modal').innerHTML)try{history.pushState({ij:'m'},'')}catch(e){}$('#modal').innerHTML=`<div class="mod" data-a="modbg"><div role="dialog" aria-modal="true">${html}</div></div>`;modalCb=cb||null;const f=$('#modal input,#modal select');if(f)setTimeout(()=>f.focus(),50)}
 function closeModal(fromPop){if(!$('#modal').innerHTML)return;$('#modal').innerHTML='';modalCb=null;if(!fromPop&&history.state&&history.state.ij==='m'){skipPop++;history.back()}}
@@ -500,7 +500,7 @@ function renderFloat(){
  const pg=st.stack[st.stack.length-1];
  let h='';
  if(rest.end&&Date.now()<rest.end)h+=`<div class="rest" role="timer"><span class="xs">Rust</span><b data-rest>${clock((rest.end-Date.now())/1000)}</b><button data-a="rest" data-d="-15">−15</button><button data-a="rest" data-d="15">+15</button><button data-a="rest" data-d="x">Stop</button><i class="bar" data-restbar style="width:${100*(rest.end-Date.now())/rest.total}%"></i></div>`;
- else if(st.active&&!(pg&&pg.type==='workout'))h+=`<button class="abar" data-a="openw"><span class="t"><b>${esc(st.active.name||'Training')}</b><br><span class="xs" style="opacity:.75">Training bezig · <span data-elapsed></span></span></span>${ic('chev','style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2"')}</button>`;
+ else if(st.active&&!(pg&&(pg.type==='workout'||pg.type==='pick')))h+=`<button class="abar" data-a="openw"><span class="t"><b>${esc(st.active.name||'Training')}</b><br><span class="xs" style="opacity:.75">Training bezig · <span data-elapsed></span></span></span>${ic('chev','style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2"')}</button>`;
  $('#float').innerHTML=h;tickClock();
 }
 /* Terugknop van Android en de veeg-terug-beweging volgen de schermen in de app */
@@ -745,11 +745,11 @@ function vNewEx(){
 
 /* ---------- picker ---------- */
 function vPick(pg){
- return `<div class="top"><button class="ib" data-a="back" aria-label="Sluiten">${ic('x')}</button><h2>Kies oefening${pg.multi?'en':''}</h2>${pg.multi?`<button class="btn p" data-a="pickdone" ${pg.sel.length?'':'disabled'}>Voeg ${pg.sel.length||''} toe</button>`:''}</div>
- <div class="wrap"><input class="in" type="search" data-in="pickq" placeholder="Zoeken…" value="${esc(pg.q||'')}"></div>${chips(pg.m||'Alle','pickm')}<div class="wrap" id="picklist">${pickList(pg)}</div>`;
+ return `<div class="top"><button class="ib" data-a="back" aria-label="Sluiten">${ic('x')}</button><h2>${pg.for==='replace'?'Alternatief kiezen':'Kies oefening'+(pg.multi?'en':'')}</h2>${pg.multi?`<button class="btn p" data-a="pickdone" ${pg.sel.length?'':'disabled'}>Voeg ${pg.sel.length||''} toe</button>`:''}</div>
+ ${pg.for==='replace'?`<p class="sm mut wrap" style="margin:0 0 8px">Voor <b style="color:var(--ink)">${esc(pg.alt||'')}</b>. Je ziet oefeningen voor dezelfde spiergroep met jouw materiaal. Kies "Alle" of zoek voor iets anders.</p>`:''}<div class="wrap"><input class="in" type="search" data-in="pickq" placeholder="Zoeken…" value="${esc(pg.q||'')}"></div>${chips(pg.m||'Alle','pickm')}<div class="wrap" id="picklist">${pickList(pg)}</div>`;
 }
 function pickList(pg){
- const l=filterEx(pg.q||'',pg.m||'Alle',pg.all),h=eqHead(pg.all,l.length,'pickall');
+ const cur=pg.for==='replace'&&st.active?st.active.ex[pg.idx]?.id:null,l=filterEx(pg.q||'',pg.m||'Alle',pg.all).filter(e=>e.id!==cur),h=eqHead(pg.all,l.length,'pickall');
  if(!l.length)return h+`<div class="empty">Niets gevonden.</div>`;
  return h+`<div class="card" style="padding:4px 12px;margin-top:4px">${l.map(e=>{const on=pg.sel.includes(e.id);return `<button class="li" data-a="picktog" data-id="${esc(e.id)}" aria-pressed="${on}" style="${on?'background:color-mix(in srgb,var(--blue) 12%,transparent)':''}"><span class="ico">${fig(e.p)}</span><span class="t"><b>${esc(e.n)}</b><span class="xs mut">${esc(e.m)} · ${esc(e.e)}</span></span>${on?`<span class="badge" style="background:var(--blue);color:#fff">${pg.multi?pg.sel.indexOf(e.id)+1:'✓'}</span>`:''}</button>`}).join('')}</div>`;
 }
@@ -767,9 +767,9 @@ function ssToggle(list,i){
  ssNormalize(list);
 }
 const ssTag=(x,L)=>x.ss?`<span class="xs" style="display:block;color:var(--blue);font-weight:800;letter-spacing:.3px">SUPERSET ${L[x.ss]||''}</span>`:'';
-function startWorkout(name,exs){
+function startWorkout(name,exs,rid){
  if(st.active){toast('Er loopt al een training.');openW();return}
- st.active={id:nid('w'),t:'w',name:name||defaultName(),start:Date.now(),notes:'',ex:exs||[]};
+ st.active={id:nid('w'),t:'w',name:name||defaultName(),start:Date.now(),notes:'',ex:exs||[],...(rid?{rid}:{})};
  saveActiveNow();push({type:'workout'});
 }
 function defaultName(){const h=new Date().getHours();return h<12?'Ochtendtraining':h<17?'Middagtraining':'Avondtraining'}
@@ -781,7 +781,7 @@ function phTxt(s,k,f){if(!s)return '';if(f==='w')return s.w===''||s.w==null?'':t
 function vWorkout(){
  const A=st.active;if(!A)return top('Training')+`<div class="empty">Geen actieve training.</div>`;
  return `<div class="top"><button class="ib" data-a="back" aria-label="Minimaliseren">${ic('back')}</button><div style="flex:1"><span class="timer" data-elapsed></span></div><button class="btn p" data-a="finish">Afronden</button></div>
- <div class="wrap"><input class="in" style="font:700 24px 'Barlow Condensed',sans-serif;border:0;background:transparent;padding-left:0" data-f="name" value="${esc(A.name)}" aria-label="Naam van de training" maxlength="60">${'ontouchstart' in window?'<p class="xs mut" style="margin:0">Tik op het setnummer voor warm-up/drop/failure · veeg een set naar links om te verwijderen</p>':''}
+ <div class="wrap"><input class="in" style="font:700 24px 'Barlow Condensed',sans-serif;border:0;background:transparent;padding-left:0" data-f="name" value="${esc(A.name)}" aria-label="Naam van de training" maxlength="60">${A.rid&&st.items.has(A.rid)?`<div class="card" style="margin:4px 0 10px;padding:10px 12px;border-color:color-mix(in srgb,var(--blue) 35%,var(--line))"><p class="sm" style="margin:0"><b>Druk in de gym?</b> Met ${ic('swap','style="width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:-3px"')} vervang je een oefening door een alternatief, of kies ⋯ → <b>Later doen</b> of <b>Weglaten</b>.</p><p class="xs mut" style="margin:4px 0 0">Dit geldt enkel voor deze training. Je schema "${esc(st.items.get(A.rid).name)}" blijft zoals het is.</p></div>`:''}${'ontouchstart' in window?'<p class="xs mut" style="margin:0">Tik op het setnummer voor warm-up/drop/failure · veeg een set naar links om te verwijderen</p>':''}
  ${(()=>{const L=ssLabels(A.ex);return A.ex.map((x,i)=>wkEx(x,i,L)).join('')})()||`<div class="empty card">Voeg je eerste oefening toe.</div>`}
  <button class="btn b full" data-a="addex">${ic('plus')} Oefening toevoegen</button>
  <label class="l" for="wnotes">Notities</label><textarea class="in" id="wnotes" data-f="notes" placeholder="Hoe voelde het?">${esc(A.notes||'')}</textarea>
@@ -792,7 +792,7 @@ function wkEx(x,i,L={}){
  const cols=k==='wr'?[U(),'reps']:k==='r'?['+'+U(),'reps']:k==='t'?['+'+U(),'sec']:['km','sec'];
  const fs=k==='wr'||k==='r'?['w','r']:k==='t'?['w','s']:['d','s'];
  let n=0;
- return `<div class="wk" style="${x.ss?'border-left:5px solid var(--blue);':''}${ssNext(st.active.ex,i)?'margin-bottom:4px':''}"><div class="h"><button class="name" data-a="exopen" data-id="${esc(x.id)}">${ssTag(x,L)}${esc(e.n)}</button><button class="ib" data-a="exmenu" data-e="${i}" aria-label="Opties">⋯</button></div>
+ return `<div class="wk" style="${x.ss?'border-left:5px solid var(--blue);':''}${ssNext(st.active.ex,i)?'margin-bottom:4px':''}"><div class="h"><button class="name" data-a="exopen" data-id="${esc(x.id)}">${ssTag(x,L)}${esc(e.n)}</button><button class="ib" data-a="xreplace" data-e="${i}" aria-label="Vervang ${esc(e.n)}">${ic('swap')}</button><button class="ib" data-a="exmenu" data-e="${i}" aria-label="Meer opties voor ${esc(e.n)}">⋯</button></div>
  ${x.note!=null&&x.note!==undefined&&x.showNote?`<div style="padding:0 12px 6px"><input class="in" data-f="xnote" data-e="${i}" value="${esc(x.note||'')}" placeholder="Notitie bij deze oefening"></div>`:''}
  <div class="set hd"><span>SET</span><span>VORIGE</span><span style="text-align:center">${cols[0].toUpperCase()}</span><span style="text-align:center">${cols[1].toUpperCase()}</span><span></span></div>
  ${x.sets.map((s,j)=>{const lab=s.k&&s.k!=='n'?s.k.toUpperCase():++n,p=pv[j];
@@ -802,12 +802,13 @@ function wkEx(x,i,L={}){
 function exMenu(i){
  const x=st.active.ex[i];
  modal(`<h2>${esc(ex(x.id).n)}</h2><div style="display:grid;gap:8px;margin-top:14px">
+ <button class="btn full" data-a="xreplace" data-e="${i}">${ic('swap')} Vervang door alternatief</button>
+ ${i<st.active.ex.length-1?`<button class="btn full" data-a="xlater" data-e="${i}">${ic('clock')} Later doen (naar het einde)</button>`:''}
  <button class="btn full" data-a="xnote" data-e="${i}">${ic('edit')} Notitie toevoegen</button>
- <button class="btn full" data-a="xreplace" data-e="${i}">${ic('swap')} Vervang oefening</button>
  ${i<st.active.ex.length-1?`<button class="btn full" data-a="xss" data-e="${i}">${ssNext(st.active.ex,i)?'Superset opheffen':'Superset met volgende oefening'}</button>`:''}
  <button class="btn full" data-a="xup" data-e="${i}" ${i?'':'disabled'}>Naar boven</button>
  <button class="btn full" data-a="xdown" data-e="${i}" ${i<st.active.ex.length-1?'':'disabled'}>Naar beneden</button>
- <button class="btn d full" data-a="xdel" data-e="${i}">${ic('trash')} Verwijder oefening</button>
+ <button class="btn d full" data-a="xdel" data-e="${i}">${ic('trash')} Weglaten uit deze training</button>
  <button class="btn full" data-a="mclose">Sluiten</button></div>`);
 }
 function fillFromPrev(i,j){
@@ -1178,10 +1179,12 @@ document.addEventListener('click',async ev=>{
   const s=st.active.ex[i].sets[j];s.done=!s.done;buzz(s.done?15:8);if(s.done){fillFromPrev(i,j);if(ssNext(st.active.ex,i))toast('Superset: door naar '+ex(st.active.ex[i+1].id).n,1600);else startRest()}saveActive();render();break}
  case 'exmenu':exMenu(i);break;
  case 'xnote':{const x=st.active.ex[i];x.showNote=true;x.note=x.note||'';closeModal();saveActive();render();break}
- case 'xreplace':closeModal();push({type:'pick',for:'replace',idx:i,multi:false,sel:[]});break;
+ case 'xreplace':{closeModal();const e0=ex(st.active.ex[i].id);push({type:'pick',for:'replace',idx:i,multi:false,sel:[],m:e0.m,alt:e0.n});break}
+ case 'xlater':{const E=st.active.ex,[x]=E.splice(i,1);delete x.ss;E.push(x);ssNormalize(E);closeModal();saveActive();render();toast(ex(x.id).n+' staat nu als laatste');break}
  case 'xss':ssToggle(st.active.ex,i);closeModal();saveActive();render();break;
  case 'xup':case 'xdown':{const E=st.active.ex,k=a==='xup'?i-1:i+1;delete E[i].ss;delete E[k].ss;[E[i],E[k]]=[E[k],E[i]];ssNormalize(E);closeModal();saveActive();render();break}
- case 'xdel':st.active.ex.splice(i,1);ssNormalize(st.active.ex);closeModal();saveActive();render();break;
+ case 'xdel':{const [x]=st.active.ex.splice(i,1);st.lastDel={x:clone(x),i};ssNormalize(st.active.ex);closeModal();saveActive();render();toast(ex(x.id).n+' weggelaten',5000,{label:'Ongedaan maken',a:'xundo'});break}
+ case 'xundo':{if(st.lastDel&&st.active){st.active.ex.splice(Math.min(st.lastDel.i,st.active.ex.length),0,st.lastDel.x);st.lastDel=null;ssNormalize(st.active.ex);saveActive();render();toast('Teruggezet')}break}
  case 'finish':{
   const open=st.active.ex.reduce((n,x)=>n+x.sets.filter(s=>!s.done).length,0);
   if(open)confirmBox('Training afronden?',`${open} set${open>1?'s zijn':' is'} niet afgevinkt. Ingevulde sets worden bewaard, lege sets niet.`,'Afronden',finish,false);else finish();break}
@@ -1192,14 +1195,14 @@ document.addEventListener('click',async ev=>{
  case 'wtoroutine':{const w=st.items.get(id);push({type:'routine',r:{id:nid('r'),t:'r',name:w.name,ex:w.ex.map(x=>({id:x.id,...(x.ss?{ss:x.ss}:{}),n:x.sets.length,r:x.sets[0]?.r||''}))}});break}
  case 'newroutine':push({type:'routine',r:{id:nid('r'),t:'r',name:'',ex:[]}});break;
  case 'redit':push({type:'routine',r:clone(st.items.get(id))});break;
- case 'rstart':{const r=st.items.get(id);startWorkout(r.name,routineToActive(r));break}
+ case 'rstart':{const r=st.items.get(id);startWorkout(r.name,routineToActive(r),r.id);break}
  case 'tadd':{const t=TEMPL[+el.dataset.i],rid=nid('r');await save(rid,{t:'r',id:rid,name:t.name,ex:t.ex.map(([id,n,r])=>({id,n,r}))});render();toast('Schema toegevoegd');break}
  case 'raddex':push({type:'pick',for:'routine',multi:true,sel:[]});break;
  case 'rxdel':pg.r.ex.splice(+el.dataset.i,1);ssNormalize(pg.r.ex);render();break;
  case 'rss':ssToggle(pg.r.ex,+el.dataset.i);render();break;
  case 'rsave':case 'rsavestart':{
   const r=pg.r;if(!r.name.trim()){toast('Geef je schema een naam.');return}if(!r.ex.length){toast('Voeg minstens één oefening toe.');return}
-  await save(r.id,r);popPage();if(a==='rsavestart')startWorkout(r.name,routineToActive(r));else{render();toast('Schema opgeslagen')}break}
+  await save(r.id,r);popPage();if(a==='rsavestart')startWorkout(r.name,routineToActive(r),r.id);else{render();toast('Schema opgeslagen')}break}
  case 'rdel':confirmBox('Schema verwijderen?','Je trainingen blijven bewaard.','Verwijder',async()=>{await remove(pg.r.id);popPage();render()});break;
  case 'praddex':prForm(id);break;
  case 'pradd':prForm(null);break;
@@ -1225,7 +1228,9 @@ document.addEventListener('click',async ev=>{
 function pickDone(pg){
  popPage();const nxt=st.stack[st.stack.length-1];
  if(pg.for==='workout'){for(const id of pg.sel)st.active.ex.push({id,sets:[newSet(),newSet(),newSet()]});saveActive()}
- else if(pg.for==='replace'&&pg.sel[0]){st.active.ex[pg.idx].id=pg.sel[0];saveActive()}
+ else if(pg.for==='replace'&&pg.sel[0]){const E=st.active.ex,old=E[pg.idx],done=old.sets.filter(t=>t.done),n=Math.max(1,old.sets.length-done.length),nw={id:pg.sel[0],...(old.tr?{tr:old.tr}:{}),sets:Array.from({length:n},newSet)};
+  if(done.length){old.sets=done;delete old.ss;E.splice(pg.idx+1,0,nw)}else{E[pg.idx]={...nw,...(old.ss?{ss:old.ss}:{})}}
+  ssNormalize(E);saveActive();toast('Vervangen door '+ex(pg.sel[0]).n)}
  else if(pg.for==='routine'&&nxt&&nxt.type==='routine'){for(const id of pg.sel)nxt.r.ex.push({id,n:3,r:ex(id).k==='wr'||ex(id).k==='r'?10:''})}
  render();
 }
