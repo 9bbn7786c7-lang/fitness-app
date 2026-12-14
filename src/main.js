@@ -427,13 +427,14 @@ function weeksCounts(ws,n=8){
  for(let i=n-1;i>=0;i--){const s=weekStart(cur-i*7*DAY+3*DAY);out.push({s,c:ws.filter(w=>weekStart(w.start)===s).length})}
  return out;
 }
+const r2=v=>v===''||v==null||!isFinite(+v)?'':Math.round(+v*100)/100;
 function weekSum(ws,s0){const a=ws.filter(w=>weekStart(w.start)===s0);return {s:s0,n:a.length,vol:Math.round(a.reduce((t,w)=>t+wVol(w),0)),sets:a.reduce((t,w)=>t+wSets(w),0)}}
 function buildStats(){
  const ws=doneW(),prs={};
  for(const {id,b} of prList()){const o={w:b.w,r:b.wr,e:Math.round(b.e1*10)/10,R:b.r,s:b.s,d:b.d};if(id[0]==='x'&&!EXR.some(e=>e.id===id))o.n=ex(id).n;prs[id]=o}
  const now=new Date(),ms=new Date(now.getFullYear(),now.getMonth(),1).getTime();
  return {uid:st.uid,upd:Date.now(),total:ws.length,vol:Math.round(ws.reduce((a,w)=>a+wVol(w),0)),streak:streak(ws),month:ws.filter(w=>w.start>=ms).length,weeks:weeksCounts(ws,8).map(x=>x.c),
-  last:ws.slice(0,10).map(w=>({id:w.id,n:w.name,d:w.start,dur:Math.round((w.end-w.start)/1000),vol:Math.round(wVol(w)),sets:wSets(w),ex:w.ex.slice(0,6).map(x=>[x.id,x.sets.length,ex(x.id).n]),pr:(w.prs||[]).slice(0,4).map(x=>[x.id,x.txt])})),prs,
+  last:ws.slice(0,10).map(w=>({id:w.id,n:w.name,d:w.start,dur:Math.round((w.end-w.start)/1000),vol:Math.round(wVol(w)),sets:wSets(w),ex:w.ex.map(x=>[x.id,x.sets.length,ex(x.id).n,x.sets.map(t=>[r2(t.w),r2(t.r),r2(t.s),r2(t.d),t.k||'n']),x.ss||'']),pr:(w.prs||[]).slice(0,8).map(x=>[x.id,x.txt])})),prs,
   wk:weekSum(ws,weekStart(Date.now())),pwk:weekSum(ws,weekStart(weekStart(Date.now())-3*DAY))};
 }
 let lastStats='';
@@ -460,10 +461,10 @@ const isApp=()=>st.mode==='cloud'||st.mode==='guest';
 /* ---------- render ---------- */
 /* Verder waar je was: scherm, scrollpositie en rusttimer onthouden */
 const kUI=()=>'fj.ui.'+st.uid;
-const UIPAGES=['workout','exercise','wdetail','badges','friend','summary'];
+const UIPAGES=['workout','exercise','wdetail','badges','friend','summary','fwork'];
 function saveUI(){
  if(!isApp()||!st.uid||!st.ok.priv)return;
- try{localStorage.setItem(kUI(),JSON.stringify({view:st.view,ftab:st.ftab,stack:st.stack.filter(p=>UIPAGES.includes(p.type)).map(p=>({type:p.type,id:p.id,nb:p.nb})),y:Math.round(scrollY),rest:rest.end>Date.now()?{end:rest.end,total:rest.total}:null,t:Date.now()}))}catch(e){}
+ try{localStorage.setItem(kUI(),JSON.stringify({view:st.view,ftab:st.ftab,stack:st.stack.filter(p=>UIPAGES.includes(p.type)).map(p=>({type:p.type,id:p.id,nb:p.nb,u:p.u,wid:p.wid})),y:Math.round(scrollY),rest:rest.end>Date.now()?{end:rest.end,total:rest.total}:null,t:Date.now()}))}catch(e){}
 }
 function restoreUI(){
  let u=null;try{u=JSON.parse(localStorage.getItem(kUI())||'null')}catch(e){}
@@ -925,9 +926,11 @@ function feedCard({u,w}){
  const box=(v,l)=>`<div class="tile" style="padding:8px 10px"><b style="font-size:22px">${v}</b><span>${l}</span></div>`;
  return `<article class="card">
  <div class="row">${av(p)}<div><b>${esc(me?'Jij':p.name)}</b><br><span class="xs mut">${esc(fmtAgo(w.d))}</span></div>${me&&w.id&&st.items.has(w.id)?`<button class="ib" style="flex:none" data-a="share" data-id="${esc(w.id)}" aria-label="Delen als afbeelding">${ic('share')}</button>`:''}</div>
+ <button style="display:block;width:100%;text-align:start;background:none;border:0;padding:0;color:inherit" ${w.id?`data-a="fwopen" data-u="${esc(u)}" data-w="${esc(w.id)}"`:''} aria-label="Bekijk de sets van ${esc(w.n||'deze training')}">
  <h3 style="margin:12px 0 8px">${esc(w.n||'Training')}</h3>
  <div class="tiles">${box(dur(w.dur||0),'duur')}${box(volfmt(w.vol||0),U()+' volume')}${box(w.sets||0,'sets')}</div>
  <p class="sm" style="margin:10px 0 0">${(w.ex||[]).map(x=>`${+x[1]}× ${esc(x[2]||ex(x[0]).n)}`).join('<br>')}</p>
+ ${w.id?'<p class="xs" style="margin:8px 0 0;color:var(--blue);font-weight:700">Bekijk sets ›</p>':''}</button>
  ${(w.pr||[]).length?`<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">${w.pr.map(x=>`<span class="badge">${ic('trophy','style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2"')} ${esc(ex(x[0]).n)}: ${esc(x[1])}</span>`).join('')}</div>`:''}
  ${w.id&&!st.rxErr?`<div class="row" style="margin-top:12px;gap:8px"><button class="btn sm ${liked?'p':''}" style="flex:none" data-a="like" data-o="${esc(u)}" data-w="${esc(w.id)}" aria-pressed="${liked}" aria-label="Spierballetje geven">💪 ${likes.length||''}</button><button class="btn sm" style="flex:none" data-a="copen" data-o="${esc(u)}" data-w="${esc(w.id)}" aria-label="Reageren">💬 ${cm.length||''}</button><span class="xs mut">${likes.length?esc(names.slice(0,3).join(', ')+(names.length>3?' +'+(names.length-3):'')):''}</span></div>
  ${cm.length?`<div style="margin-top:6px">${(open?cm:cm.slice(-2)).map(r=>`<p class="sm" style="margin:6px 0 0"><b>${esc(pname(r.author))}</b> ${esc(r.body)}${r.author===st.uid||me?` <button class="xbtn" data-a="rxrm" data-id="${esc(r.id)}" aria-label="Reactie verwijderen">✕</button>`:''}</p>`).join('')}${!open&&cm.length>2?`<button class="xs" style="border:0;background:none;color:var(--blue);padding:6px 0" data-a="copen" data-o="${esc(u)}" data-w="${esc(w.id)}">Alle ${cm.length} reacties</button>`:''}</div>`:''}
@@ -1043,7 +1046,7 @@ function vFriend(pg){
  <div class="sec"><h2>Laatste 8 weken</h2></div><div class="card"><div class="weeks">${wk.map(c=>`<div><b class="xs">${c||''}</b><i class="${c?'':'z'}" style="height:${c?Math.max(8,80*c/mx):3}%;background:var(--blue)"></i></div>`).join('')}</div></div>
  ${common.length?`<div class="sec"><h2>Jij vs ${esc(p.name)}</h2></div><div class="card"><table class="cmp"><thead><tr><th>Oefening</th><th>Jij</th><th>${esc(p.name)}</th></tr></thead><tbody>${common.map(k=>{const a=mine.prs[k].w,b=s.prs[k].w;return `<tr><td>${esc(nm(k,s.prs[k]))}</td><td class="${a>b?'win':''}">${wfmt(a)}</td><td class="${b>a?'win':''}">${wfmt(b)}</td></tr>`}).join('')}</tbody></table></div>`:''}
  <div class="sec"><h2>Records</h2></div><div class="card">${Object.entries(s.prs||{}).length?Object.entries(s.prs).sort((a,b)=>(b[1].e||0)-(a[1].e||0)).map(([k,o])=>{const kd=ex(k).k;return `<div class="row sm" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(nm(k,o))}</span><b style="text-align:end">${kd==='wr'?wfmt(o.w)+' × '+(o.r||0):kd==='r'?(o.R||0)+' reps':kd==='t'?dur(o.s||0):(o.d||0)+' km'}</b></div>`}).join(''):'<p class="mut">Nog geen records.</p>'}</div>
- <div class="sec"><h2>Recente trainingen</h2></div>${(s.last||[]).map(w=>`<div class="card"><h3>${esc(w.n)}</h3><span class="sm mut">${fmtD(w.d)} · ${dur(w.dur)} · ${volfmt(w.vol)} ${U()} · ${w.sets} sets</span><p class="sm" style="margin:6px 0 0">${(w.ex||[]).map(x=>`${+x[1]}× ${esc(x[2]||ex(x[0]).n)}`).join('<br>')}</p></div>`).join('')||'<p class="mut">Nog geen trainingen.</p>'}`:`<div class="empty card">${isF?esc(p.name)+' heeft nog geen trainingen gelogd.':'Statistieken zijn zichtbaar zodra jullie vrienden zijn.'}</div>`}
+ <div class="sec"><h2>Recente trainingen</h2></div>${(s.last||[]).map(w=>`<button class="card" style="display:block;width:100%;text-align:start;color:inherit" ${w.id?`data-a="fwopen" data-u="${esc(p.uid)}" data-w="${esc(w.id)}"`:''}><div class="row"><h3>${esc(w.n)}</h3>${w.id?`<span style="flex:none;color:var(--mut)">${ic('chev','style="width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2"')}</span>`:''}</div><span class="sm mut">${fmtD(w.d)} · ${dur(w.dur)} · ${volfmt(w.vol)} ${U()} · ${w.sets} sets</span><p class="sm" style="margin:6px 0 0">${(w.ex||[]).map(x=>`${+x[1]}× ${esc(x[2]||ex(x[0]).n)}`).join('<br>')}</p>${w.id?'<p class="xs" style="margin:8px 0 0;color:var(--blue);font-weight:700">Bekijk sets</p>':''}</button>`).join('')||'<p class="mut">Nog geen trainingen.</p>'}`:`<div class="empty card">${isF?esc(p.name)+' heeft nog geen trainingen gelogd.':'Statistieken zijn zichtbaar zodra jullie vrienden zijn.'}</div>`}
  ${isF||myList().includes(p.uid)?`<button class="btn d full" style="margin-top:20px" data-a="fremove" data-id="${esc(p.uid)}">${isF?'Vriend verwijderen':'Verzoek intrekken'}</button>`:''}</div>`;
 }
 
@@ -1115,7 +1118,23 @@ function drawLine(svg){
 }
 
 /* ---------- page dispatch ---------- */
-function vPage(pg){return ({workout:vWorkout,exercise:vExercise,pick:vPick,routine:vRoutine,wdetail:vWorkoutDetail,summary:vSummary,badges:vBadges,newex:vNewEx,friend:vFriend})[pg.type](pg)}
+function vFWork(pg){
+ const s0=pg.u===st.uid?buildStats():st.stats.get(pg.u),w=(s0?.last||[]).find(x=>x.id===pg.wid),p=st.profiles.get(pg.u)||{uid:pg.u,name:'?'};
+ if(!w)return top('Training')+`<div class="wrap"><div class="empty card">Deze training is niet meer beschikbaar.</div></div>`;
+ const L={};let n=0;for(const x of (w.ex||[]))if(x[4]&&!(x[4] in L))L[x[4]]=String.fromCharCode(65+n++);
+ const hasSets=(w.ex||[]).some(x=>Array.isArray(x[3]));
+ const kc=k=>k==='w'?'var(--yel)':k==='d'?'var(--blue)':k==='f'?'var(--red)':'inherit';
+ return top(w.n||'Training')+`<div class="wrap">
+ <div class="row" style="margin-bottom:10px">${av(p)}<div><b>${esc(pg.u===st.uid?'Jij':p.name)}</b><br><span class="sm mut">${fmtDL(w.d)} · ${new Date(w.d).toLocaleTimeString('nl-BE',{hour:'2-digit',minute:'2-digit'})}</span></div></div>
+ <div class="tiles"><div class="tile"><b>${dur(w.dur||0)}</b><span>duur</span></div><div class="tile"><b>${volfmt(w.vol||0)}</b><span>${U()} volume</span></div><div class="tile"><b>${w.sets||0}</b><span>sets</span></div></div>
+ ${(w.pr||[]).length?`<div class="card" style="border-color:var(--yel)"><h3>${ic('trophy','style="width:20px;height:20px;fill:none;stroke:var(--yel);stroke-width:2;vertical-align:-3px"')} Records</h3>${w.pr.map(x=>`<p class="sm" style="margin:6px 0 0"><b>${esc(ex(x[0]).n)}</b>: ${esc(x[1])}</p>`).join('')}</div>`:''}
+ ${hasSets?'':`<div class="card"><p class="sm mut" style="margin:0">De details per set verschijnen zodra ${esc(p.name)} de app opnieuw opent.</p></div>`}
+ ${(w.ex||[]).map(x=>{const e=ex(x[0]),nm=x[2]||e.n,sets=Array.isArray(x[3])?x[3]:null;let c=0;
+  return `<div class="card" style="${x[4]?'border-left:5px solid var(--blue)':''}"><button class="li" style="padding-top:0" data-a="exopen" data-id="${esc(x[0])}"><span class="ico">${fig(e.p)}</span><span class="t">${x[4]?`<span class="xs" style="display:block;color:var(--blue);font-weight:800">SUPERSET ${L[x[4]]}</span>`:''}<b>${esc(nm)}</b><span class="xs mut">${esc(e.m)}</span></span></button>
+  ${sets?sets.map(t=>{const o={w:t[0],r:t[1],s:t[2],d:t[3],k:t[4]},lab=o.k&&o.k!=='n'?o.k.toUpperCase():++c;return `<div class="row sm" style="padding:6px 4px;border-top:1px solid var(--line)"><span style="flex:none;width:28px;font-weight:800;color:${kc(o.k)}">${lab}</span><span>${setTxt(o,e.k)}</span><span class="mut" style="text-align:end">${e.k==='wr'&&o.w>0&&o.r>0?'1RM ≈ '+wfmt(e1(+o.w,+o.r)):''}</span></div>`}).join(''):`<p class="sm mut" style="margin:6px 0 0">${+x[1]} sets</p>`}</div>`}).join('')}
+ </div>`;
+}
+function vPage(pg){return ({fwork:vFWork,workout:vWorkout,exercise:vExercise,pick:vPick,routine:vRoutine,wdetail:vWorkoutDetail,summary:vSummary,badges:vBadges,newex:vNewEx,friend:vFriend})[pg.type](pg)}
 
 /* ---------- events ---------- */
 document.addEventListener('click',async ev=>{
@@ -1216,6 +1235,7 @@ document.addEventListener('click',async ev=>{
  case 'editprof':{const p=myProfile();if(st.mode==='guest'){modal(`<form data-form="gprof"><h2>Profiel bewerken</h2><label class="l" for="ep-n">Naam</label><input class="in" id="ep-n" name="n" required maxlength="40" value="${esc(p.name)}"><label class="l" for="ep-g">Doel</label><input class="in" id="ep-g" name="g" maxlength="40" value="${esc(p.goal||'')}"><div class="row" style="margin-top:18px"><button type="button" class="btn" data-a="mclose">Annuleren</button><button class="btn p">Opslaan</button></div></form>`);break}modal(`<form data-form="prof"><h2>Profiel bewerken</h2>${unameField(p.handle)}<label class="l" for="ep-n">Naam</label><input class="in" id="ep-n" name="n" required maxlength="40" value="${esc(p.name)}"><label class="l" for="ep-g">Doel</label><input class="in" id="ep-g" name="g" maxlength="40" value="${esc(p.goal||'')}"><label class="l" for="ep-b">Bio</label><input class="in" id="ep-b" name="b" maxlength="120" value="${esc(p.bio||'')}"><div class="row" style="margin-top:18px"><button type="button" class="btn" data-a="mclose">Annuleren</button><button class="btn p">Opslaan</button></div></form>`);break}
  case 'copyhandle':try{await navigator.clipboard.writeText('@'+myProfile().handle);toast('Gekopieerd')}catch(e){toast('@'+myProfile().handle)}break;
  case 'fopen':push({type:'friend',id});break;
+ case 'fwopen':{const u=el.dataset.u,w=el.dataset.w;if(u===st.uid&&st.items.has(w))push({type:'wdetail',id:w});else push({type:'fwork',u,wid:w});break}
  case 'fadd':{if(myList().includes(id))return;el.disabled=true;try{await api.follow(id);st.follows.push({follower:st.uid,followee:id});toast(followers().includes(id)?'Jullie zijn nu vrienden':'Verzoek verstuurd');await refreshFriends();render()}catch(e){el.disabled=false;fail(e)}break}
  case 'fdecline':case 'fremove':{const go=async()=>{try{await api.unfriend(id);st.follows=st.follows.filter(r=>!(r.follower===id&&r.followee===st.uid)&&!(r.follower===st.uid&&r.followee===id));st.stats.delete(id);render()}catch(e){fail(e)}};if(a==='fdecline')go();else confirmBox('Verwijderen?','Jullie zien elkaars statistieken dan niet meer.','Verwijder',go);break}
  case 'install':if(installEvt){installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;render()}break;
