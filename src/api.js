@@ -19,13 +19,15 @@ export async function getUserId() {
 export function onAuth(cb) {
   sb.auth.onAuthStateChange((event, session) => { me = session?.user?.id || null; cb(event, me, session?.user?.email || ''); });
 }
-export async function signUp(email, password, username, name) {
+export async function signUp(email, password, username, name, lang) {
   const data = must(await sb.auth.signUp({
     email, password,
-    options: { data: { username, name }, emailRedirectTo: location.origin }
+    options: { data: { username, name, lang }, emailRedirectTo: location.origin }
   }));
   return { needsConfirm: !data.session };
 }
+/* taal bewaren bij je login, zodat e-mails (bevestiging, wachtwoord vergeten) in jouw taal komen */
+export async function setLangMeta(lang) { try { await sb.auth.updateUser({ data: { lang } }); } catch (e) {} }
 export async function signIn(email, password) { must(await sb.auth.signInWithPassword({ email, password })); }
 export async function signOut() { await sb.auth.signOut(); }
 export async function resetPassword(email) { must(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin })); }

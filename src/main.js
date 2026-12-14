@@ -694,7 +694,7 @@ function vHist(){
  const ws=doneW(),now=new Date(),m=new Date(now.getFullYear(),now.getMonth()+st.hist.m,1);
  const days=new Set(ws.map(w=>{const d=new Date(w.start);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()}));
  const first=(m.getDay()+6)%7,n=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
- let cal=['ma','di','wo','do','vr','za','zo'].map(d=>`<span>${d}</span>`).join('')+'<b></b>'.repeat(first);
+ let cal=(getLang()==='en'?['Mo','Tu','We','Th','Fr','Sa','Su']:['ma','di','wo','do','vr','za','zo']).map(d=>`<span>${d}</span>`).join('')+'<b></b>'.repeat(first);
  for(let d=1;d<=n;d++){const on=days.has(m.getFullYear()+'-'+m.getMonth()+'-'+d),td=st.hist.m===0&&d===now.getDate();cal+=`<b class="${on?'on':''} ${td?'td':''}">${d}</b>`}
  const inM=ws.filter(w=>{const d=new Date(w.start);return d.getMonth()===m.getMonth()&&d.getFullYear()===m.getFullYear()}).length;
  return top('Historie',false)+`<div class="wrap"><div class="card"><div class="row" style="margin-bottom:8px"><button class="ib" style="flex:none" data-a="calm" data-d="-1" aria-label="Vorige maand">${ic('back')}</button><div style="text-align:center"><h3>${m.toLocaleDateString(LOC(),{month:'long',year:'numeric'})}</h3><span class="xs mut">${inM} ${inM===1?'training':'trainingen'}</span></div><button class="ib" style="flex:none" data-a="calm" data-d="1" aria-label="Volgende maand" ${st.hist.m>=0?'disabled':''}>${ic('chev')}</button></div><div class="cal">${cal}</div></div>
@@ -779,7 +779,7 @@ function ssToggle(list,i){
 const ssTag=(x,L)=>x.ss?`<span class="xs" style="display:block;color:var(--blue);font-weight:800;letter-spacing:.3px">SUPERSET ${L[x.ss]||''}</span>`:'';
 function startWorkout(name,exs,rid){
  if(st.active){toast('Er loopt al een training.');openW();return}
- st.active={id:nid('w'),t:'w',name:name||defaultName(),start:Date.now(),notes:'',ex:exs||[],...(rid?{rid}:{})};
+ st.active={id:nid('w'),t:'w',name:tr(name)||defaultName(),start:Date.now(),notes:'',ex:exs||[],...(rid?{rid}:{})};
  saveActiveNow();push({type:'workout'});
 }
 function defaultName(){const h=new Date().getHours();return tr(h<12?'Ochtendtraining':h<17?'Middagtraining':'Avondtraining')}
@@ -1169,7 +1169,7 @@ document.addEventListener('click',async ev=>{
  case 'bdg':badgeSheet(el.dataset.id);break;
  case 'resttog':{const on=!restOn(),cur=settings();await save('settings',{...cur,t:'s',restOn:on,rest:on&&!(+cur.rest>0)?90:cur.rest});if(!on){rest.end=0;renderFloat()}buzz(10);render();toast(on?'Rusttimer staat aan':'Rusttimer staat uit');break}
  case 'guest':startGuest();break;
- case 'lang':{const l=el.dataset.l;if(isApp()&&settings().equip!==undefined){await save('settings',{...settings(),t:'s',lang:l})}setLang(l);render();break}
+ case 'lang':{const l=el.dataset.l;if(isApp()&&settings().equip!==undefined){await save('settings',{...settings(),t:'s',lang:l})}if(st.mode==='cloud')api.setLangMeta(l);setLang(l);render();break}
  case 'guestup':st.mode='auth';st.auth='register';st.stack=[];render();scrollTo(0,0);break;
  case 'guestexit':confirmBox('Stoppen als gast?','Je gegevens blijven op dit toestel bewaard. Kies later opnieuw "Verder als gast" om verder te gaan.','Stoppen',()=>{setGuestPref(false);toAuth()},false);break;
  case 'welcomebadges':closeModal();st.stack=[];st.view='me';push({type:'badges'});break;
@@ -1192,7 +1192,7 @@ document.addEventListener('click',async ev=>{
  case 'eqtog':{const k=el.dataset.k;st.eq.has(k)?st.eq.delete(k):st.eq.add(k);$('#eqbox').outerHTML=equipForm();break}
  case 'eqpreset':{const p=el.dataset.p;st.eq=p==='gym'?(st.eq.has('gym')?new Set():new Set(['gym'])):new Set();$('#eqbox').outerHTML=equipForm();break}
  case 'eqedit':st.eq=new Set(myEq()||['gym']);modal(`<h2>Mijn materiaal</h2><p class="sm mut" style="margin:4px 0 0">We tonen alleen oefeningen en schema's die je met dit materiaal kan doen.</p>${equipForm()}<div class="row" style="margin-top:16px"><button class="btn" data-a="mclose">Annuleren</button><button class="btn p" data-a="eqsave">Opslaan</button></div>`);break;
- case 'eqsave':{const set=st.eq||new Set();await save('settings',{...settings(),t:'s',lang:settings().lang||getLang(),equip:[...set]});st.eq=null;closeModal();exCache=null;render();scrollTo(0,0);toast(`${allEx().filter(avail).length} oefeningen beschikbaar met jouw materiaal`);break}
+ case 'eqsave':{const set=st.eq||new Set();if(st.mode==='cloud'&&!settings().lang)api.setLangMeta(getLang());await save('settings',{...settings(),t:'s',lang:settings().lang||getLang(),equip:[...set]});st.eq=null;closeModal();exCache=null;render();scrollTo(0,0);toast(`${allEx().filter(avail).length} oefeningen beschikbaar met jouw materiaal`);break}
  case 'pickm':pg.m=el.dataset.m;render();break;
  case 'calm':st.hist.m=Math.min(0,st.hist.m+ +el.dataset.d);render();break;
  case 'addex':push({type:'pick',for:'workout',multi:true,sel:[]});break;
@@ -1285,7 +1285,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',async ev=>{
  const el=ev.target,k=el.dataset.set;if(!k)return;
- const s={...settings(),t:'s',[k]:k==='rest'||k==='goal'?+el.value:el.value};await save('settings',s);render();
+ const s={...settings(),t:'s',[k]:k==='rest'||k==='goal'?+el.value:el.value};await save('settings',s);if(k==='lang'&&st.mode==='cloud')api.setLangMeta(el.value);render();
 });
 document.addEventListener('keydown',ev=>{
  if(ev.key==='Escape'&&$('#modal').innerHTML)closeModal();
@@ -1302,7 +1302,7 @@ document.addEventListener('submit',async ev=>{
  if(t==='register'){
   const h=uname();if(!h)return;busy(true);
   try{if(!await api.usernameAvailable(h)){toast('Deze gebruikersnaam is al bezet.');busy(false);return}
-   const r=await api.signUp(d.e.trim(),d.p,h,d.n.trim().slice(0,40));
+   const r=await api.signUp(d.e.trim(),d.p,h,d.n.trim().slice(0,40),getLang());
    if(r.needsConfirm){st.authEmail=d.e.trim();st.auth='confirm';render()}}catch(e){authErr(e)}
   busy(false);
  }

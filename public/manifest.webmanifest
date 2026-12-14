@@ -1,7 +1,7 @@
 {
   "name": "Fit Journey — fitness tracker",
   "short_name": "Fit Journey",
-  "description": "Log je trainingen, breek je records en train samen met je vrienden.",
+  "description": "Log your workouts, break your records and train together with your friends.",
   "lang": "nl",
   "start_url": "/",
   "scope": "/",
