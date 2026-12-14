@@ -50,8 +50,10 @@ mrow|Machine row|Rug|Machine|row|wr|Borst tegen het kussen, trek met je elleboge
 csrow|Chest-supported row|Rug|Dumbbell|row|wr|Borst op een schuine bank: geen momentum mogelijk.
 pullup|Pull-up|Rug|Lichaamsgewicht|pu|r|Handpalmen van je weg, trek tot je kin boven de stang.
 chinup|Chin-up|Rug|Lichaamsgewicht|pu|r|Handpalmen naar je toe: meer biceps.
-wpull|Weighted pull-up|Rug|Lichaamsgewicht|pu|wr|Vul bij +KG het extra gewicht in dat je aan een dipgordel hangt of tussen je voeten klemt.
-wchin|Weighted chin-up|Biceps|Lichaamsgewicht|pu|wr|Handpalmen naar je toe. Vul bij +KG het extra gewicht in.
+wpull|Weighted pull-up (rug)|Rug|Lichaamsgewicht|pu|wr|Trek je ellebogen naar je heupen voor je rug. Vul bij +KG het extra gewicht in dat je aan een dipgordel hangt of tussen je voeten klemt.
+wpullb|Weighted pull-up (biceps)|Biceps|Lichaamsgewicht|pu|wr|Smallere greep en trek tot je kin boven de stang voor meer biceps. Vul bij +KG het extra gewicht in.
+wchinr|Weighted chin-up (rug)|Rug|Lichaamsgewicht|pu|wr|Handpalmen naar je toe, trek je ellebogen naar je heupen voor je rug. Vul bij +KG het extra gewicht in.
+wchin|Weighted chin-up (biceps)|Biceps|Lichaamsgewicht|pu|wr|Handpalmen naar je toe, focus op je armen buigen voor je biceps. Vul bij +KG het extra gewicht in.
 apull|Assisted pull-up|Rug|Machine|pu|wr|Vul het hulpgewicht in; minder hulp = zwaarder.
 latpd|Lat pulldown|Rug|Kabel|pu|wr|Trek naar je bovenborst met een lichte achteroverleun.
 clatpd|Close-grip lat pulldown|Rug|Kabel|pu|wr|V-handvat, ellebogen dicht bij je lichaam.
@@ -207,7 +209,7 @@ const NEED_EQ={Barbell:['barbell'],Dumbbell:['dumbbell'],'EZ-bar':['ezbar|barbel
 const NEED_ID={};
 for(const k of ['pullup','chinup','hlr','hkr','dhang'])NEED_ID[k]=['pullupbar'];
 for(const k of ['dips','tdips'])NEED_ID[k]=['dipbars'];
-NEED_ID.wpull=NEED_ID.wchin=['pullupbar','dumbbell|kettlebell'];NEED_ID.wdips=NEED_ID.wtdips=['dipbars','dumbbell|kettlebell'];
+NEED_ID.wpull=NEED_ID.wpullb=NEED_ID.wchin=NEED_ID.wchinr=['pullupbar','dumbbell|kettlebell'];NEED_ID.wdips=NEED_ID.wtdips=['dipbars','dumbbell|kettlebell'];
 for(const k of ['bench','ibench','dbench','cgbench','jmpress','dbp','idbp','dfly','pullover','skull','incurl','spider','csrow','sealrow','precurl','dragon'])NEED_ID[k]=['bench'];
 NEED_ID.hyper=['gym'];
 const needs=e=>e.custom?[]:[...(NEED_EQ[e.e]||[]),...(NEED_ID[e.id]||[])];
@@ -800,7 +802,7 @@ function vWorkout(){
 }
 function wkEx(x,i,L={}){
  const e=ex(x.id),pv=prevSets(x.id),k=e.k;
- const cols=k==='wr'?[(/^(wpull|wchin|wdips|wtdips)$/.test(x.id)?'+':'')+U(),'reps']:k==='r'?['+'+U(),'reps']:k==='t'?['+'+U(),'sec']:['km','sec'];
+ const cols=k==='wr'?[(/^(wpull|wpullb|wchin|wchinr|wdips|wtdips)$/.test(x.id)?'+':'')+U(),'reps']:k==='r'?['+'+U(),'reps']:k==='t'?['+'+U(),'sec']:['km','sec'];
  const fs=k==='wr'||k==='r'?['w','r']:k==='t'?['w','s']:['d','s'];
  let n=0;
  return `<div class="wk" style="${x.ss?'border-left:5px solid var(--blue);':''}${ssNext(st.active.ex,i)?'margin-bottom:4px':''}"><div class="h"><button class="name" data-a="exopen" data-id="${esc(x.id)}">${ssTag(x,L)}${esc(e.n)}</button><button class="ib" data-a="xreplace" data-e="${i}" aria-label="Vervang ${esc(e.n)}">${ic('swap')}</button><button class="ib" data-a="exmenu" data-e="${i}" aria-label="Meer opties voor ${esc(e.n)}">⋯</button></div>
