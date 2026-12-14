@@ -356,10 +356,13 @@ const fromD=v=>v===''?'':(U()==='lb'?v/KG2LB:v);
 const wfmt=kg=>{const v=toD(kg);return v===''?'–':(+v.toFixed(1)).toLocaleString(LOC())+' '+U()};
 const volfmt=kg=>{const v=U()==='lb'?kg*KG2LB:kg;return v>=1e4?(getLang()==='en'?(v/1000).toFixed(1):(v/1000).toFixed(1).replace('.',','))+'k':Math.round(v).toLocaleString(LOC())};
 const customEx=()=>items('x').map(x=>({id:x.id,n:x.n,m:x.m,e:x.e,p:x.p||'sq',k:x.k||'wr',t:x.tip||'',custom:true}));
-const allEx=()=>[...EXR,...customEx()];
+const allEx=()=>{const ov=musOv();return [...EXR.map(e=>MUS_PICK[e.id]&&MUS_PICK[e.id].includes(ov[e.id])?{...e,m:ov[e.id]}:e),...customEx()]};
+/* Oefeningen met extra gewicht: zelf kiezen welke spiergroep ze vooral trainen (telt mee in spierkaart en statistieken). */
+const MUS_PICK={wdips:['Borst','Triceps','Schouders'],wpull:['Rug','Biceps'],wchin:['Rug','Biceps']};
+const musOv=()=>{const o=settings().mus;return o&&typeof o==='object'?o:{}};
 const EXM=()=>{const m=new Map();for(const e of allEx())m.set(e.id,e);return m};
 let exCache=null,exKey='';
-const ex=id=>{const k=st.items.size+':'+items('x').length;if(!exCache||exKey!==k){exCache=EXM();exKey=k}return exCache.get(id)||{id,n:'Onbekende oefening',m:'Overig',e:'',p:'sq',k:'wr',t:''}};
+const ex=id=>{const k=st.items.size+':'+items('x').length+':'+JSON.stringify(musOv());if(!exCache||exKey!==k){exCache=EXM();exKey=k}return exCache.get(id)||{id,n:'Onbekende oefening',m:'Overig',e:'',p:'sq',k:'wr',t:''}};
 
 /* ---------- storage ---------- */
 const queues={};
@@ -733,6 +736,7 @@ function vExercise(pg){
  const tiles=e.k==='wr'?[[wfmt(b.w),'zwaarste gewicht'+(b.wr?` (×${b.wr})`:'')],[wfmt(b.e1),'geschat 1RM'],[b.r||'–','meeste reps'],[b.vol?volfmt(b.vol)+' '+U():'–','beste set-volume']]:e.k==='r'?[[b.r||'–','meeste reps'],[b.w?'+'+wfmt(b.w):'–','meeste extra gewicht']]:e.k==='t'?[[b.s?dur(b.s):'–','langste tijd'],[b.n,'sets gelogd']]:[[b.d?b.d.toLocaleString(LOC())+' km':'–','langste afstand'],[b.s?dur(b.s):'–','langste tijd']];
  return top(e.n)+`<div class="wrap"><div class="demo"><svg class="fig" data-anim="${esc(e.p)}" viewBox="0 -14 200 204" role="img" aria-label="Bewegende demo van ${esc(e.n)}"></svg></div>
  <p class="sm mut" style="margin:10px 0 0">${esc(e.m)} · ${esc(KINDS[e.k])}</p>
+ ${MUS_PICK[e.id]?`<div style="margin:10px 0 0"><p class="sm" style="margin:0 0 6px"><b>Traint vooral:</b></p><div class="row" style="gap:6px;flex-wrap:wrap" role="group" aria-label="Spiergroep kiezen">${MUS_PICK[e.id].map(m=>`<button class="btn sm ${e.m===m?'p':''}" style="flex:none" data-a="muspick" data-id="${esc(e.id)}" data-m="${esc(m)}" aria-pressed="${e.m===m}">${esc(m)}</button>`).join('')}</div></div>`:''}
  <p class="sm" style="margin:4px 0 0"><b>Materiaal:</b> ${needLabels(e).length?needLabels(e).map(esc).join(', '):'geen nodig'}${avail(e)?'':' · <span style="color:var(--red)">niet in jouw materiaal</span>'}</p>
  ${e.t?`<p style="font-size:18px;font-weight:600;margin:8px 0">${esc(e.t)}</p>`:''}
  <a class="btn b full" style="text-decoration:none;margin-top:6px" href="${yt}" target="_blank" rel="noopener">${ic('video')} Bekijk video's van deze oefening</a>
@@ -1169,6 +1173,7 @@ document.addEventListener('click',async ev=>{
  case 'bdg':badgeSheet(el.dataset.id);break;
  case 'resttog':{const on=!restOn(),cur=settings();await save('settings',{...cur,t:'s',restOn:on,rest:on&&!(+cur.rest>0)?90:cur.rest});if(!on){rest.end=0;renderFloat()}buzz(10);render();toast(on?'Rusttimer staat aan':'Rusttimer staat uit');break}
  case 'guest':startGuest();break;
+ case 'muspick':{const id=el.dataset.id,m=el.dataset.m;if(!MUS_PICK[id]||!MUS_PICK[id].includes(m))break;await save('settings',{...settings(),t:'s',mus:{...musOv(),[id]:m}});exCache=null;render();toast('Telt nu mee voor '+m);break}
  case 'lang':{const l=el.dataset.l;if(isApp()&&settings().equip!==undefined){await save('settings',{...settings(),t:'s',lang:l})}if(st.mode==='cloud')api.setLangMeta(l);setLang(l);render();break}
  case 'guestup':st.mode='auth';st.auth='register';st.stack=[];render();scrollTo(0,0);break;
  case 'guestexit':confirmBox('Stoppen als gast?','Je gegevens blijven op dit toestel bewaard. Kies later opnieuw "Verder als gast" om verder te gaan.','Stoppen',()=>{setGuestPref(false);toAuth()},false);break;
