@@ -1,5 +1,5 @@
 // Fit Journey service worker: app werkt ook zonder (goed) internet in de gym.
-const C = 'fitjourney-v3';
+const C = 'fitjourney-v4';
 // Bij installatie: de pagina én alle bestanden waar ze naar verwijst (JS/CSS met hash in de naam) bewaren.
 async function precache() {
   const c = await caches.open(C);
@@ -16,6 +16,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== 'GET') return;
+  if (u.pathname.startsWith('/media/')) return; // grote mediabestanden nooit via de cache
   if (r.mode === 'navigate') {
     e.respondWith(fetch(r).then(res => { const cp = res.clone(); caches.open(C).then(c => c.put('/', cp)); return res; })
       .catch(() => caches.match('/')));
