@@ -30,7 +30,6 @@ export const PATTERNS = [
   [/^zwaarste: (.+)$/, (t, m, v) => `heaviest: ${v}`],
   [/^(.+): zwaarste: (.+)$/, (t, m, n, v) => `${n}: heaviest: ${v}`],
   [/^Offline · (\d+) (wijziging wacht|wijzigingen wachten)$/, (t, m, n) => `Offline · ${n} ${pl(n, 'change', 'changes')} pending`],
-  [/^Telt nu mee voor (.+)$/, (t, m, g) => `Now counts towards ${t(g)}`],
   [/^1 sets$/, () => '1 set'],
   [/^zonet$/, () => 'just now'],
   [/^gisteren$/, () => 'yesterday'],
