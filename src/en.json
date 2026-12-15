@@ -116,6 +116,7 @@
 "Delen als afbeelding": "Share as image",
 "Deze gebruikersnaam is al bezet.": "This username is already taken.",
 "Deze gebruikersnaam kan niet: gebruik letters, cijfers en spaties (of hij is al bezet).": "This username isn't allowed: use letters, numbers and spaces (or it's already taken).",
+"Deze oefening staat al in je training.": "This exercise is already in your workout.",
 "Deze training is niet meer beschikbaar.": "This workout is no longer available.",
 "Diagonaal van hoog naar laag draaien.": "Rotate diagonally from high to low.",
 "Diepe range, constante spanning.": "Deep range, constant tension.",
@@ -899,5 +900,6 @@
 "· eigen": "· custom",
 "· handmatig": "· manual",
 "× per week": "× a week",
+"✓ Al toegevoegd": "✓ Already added",
 "✓ Behaald": "✓ Earned"
 }

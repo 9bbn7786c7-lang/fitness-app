@@ -761,10 +761,15 @@ function vPick(pg){
  return `<div class="top"><button class="ib" data-a="back" aria-label="Sluiten">${ic('x')}</button><h2>${pg.for==='replace'?'Alternatief kiezen':'Kies oefening'+(pg.multi?'en':'')}</h2>${pg.multi?`<button class="btn p" data-a="pickdone" ${pg.sel.length?'':'disabled'}>Voeg ${pg.sel.length||''} toe</button>`:''}</div>
  ${pg.for==='replace'?`<p class="sm mut wrap" style="margin:0 0 8px">Voor <b style="color:var(--ink)">${esc(pg.alt||'')}</b>. Je ziet oefeningen voor dezelfde spiergroep met jouw materiaal. Kies "Alle" of zoek voor iets anders.</p>`:''}<div class="wrap"><input class="in" type="search" data-in="pickq" placeholder="Zoeken…" value="${esc(pg.q||'')}"></div>${chips(pg.m||'Alle','pickm')}<div class="wrap" id="picklist">${pickList(pg)}</div>`;
 }
+/* Oefeningen die al in de training of het schema staan: elke oefening maar één keer */
+function pickUsed(pg){
+ if(pg.for==='routine'){const r=st.stack.find(x=>x.type==='routine');return new Set(r&&r.r?r.r.ex.map(e=>e.id):[])}
+ return new Set(st.active?st.active.ex.map(e=>e.id):[]);
+}
 function pickList(pg){
- const cur=pg.for==='replace'&&st.active?st.active.ex[pg.idx]?.id:null,l=filterEx(pg.q||'',pg.m||'Alle',pg.all).filter(e=>e.id!==cur),h=eqHead(pg.all,l.length,'pickall');
+ const cur=pg.for==='replace'&&st.active?st.active.ex[pg.idx]?.id:null,used=pickUsed(pg),l=filterEx(pg.q||'',pg.m||'Alle',pg.all).filter(e=>e.id!==cur),h=eqHead(pg.all,l.length,'pickall');
  if(!l.length)return h+`<div class="empty">Niets gevonden.</div>`;
- return h+`<div class="card" style="padding:4px 12px;margin-top:4px">${l.map(e=>{const on=pg.sel.includes(e.id);return `<button class="li" data-a="picktog" data-id="${esc(e.id)}" aria-pressed="${on}" style="${on?'background:color-mix(in srgb,var(--blue) 12%,transparent)':''}"><span class="ico">${fig(e.p)}</span><span class="t"><b>${esc(e.n)}</b><span class="xs mut">${esc(e.m)} · ${esc(e.e)}</span></span>${on?`<span class="badge" style="background:var(--blue);color:#fff">${pg.multi?pg.sel.indexOf(e.id)+1:'✓'}</span>`:''}</button>`}).join('')}</div>`;
+ return h+`<div class="card" style="padding:4px 12px;margin-top:4px">${l.map(e=>{const on=pg.sel.includes(e.id);if(used.has(e.id))return `<div class="li" aria-disabled="true" style="opacity:.45"><span class="ico">${fig(e.p)}</span><span class="t"><b>${esc(e.n)}</b><span class="xs mut">${esc(e.m)} · ${esc(e.e)}</span></span><span class="xs mut" style="flex:none">✓ Al toegevoegd</span></div>`;return `<button class="li" data-a="picktog" data-id="${esc(e.id)}" aria-pressed="${on}" style="${on?'background:color-mix(in srgb,var(--blue) 12%,transparent)':''}"><span class="ico">${fig(e.p)}</span><span class="t"><b>${esc(e.n)}</b><span class="xs mut">${esc(e.m)} · ${esc(e.e)}</span></span>${on?`<span class="badge" style="background:var(--blue);color:#fff">${pg.multi?pg.sel.indexOf(e.id)+1:'✓'}</span>`:''}</button>`}).join('')}</div>`;
 }
 
 /* ---------- active workout ---------- */
@@ -1200,6 +1205,7 @@ document.addEventListener('click',async ev=>{
  case 'calm':st.hist.m=Math.min(0,st.hist.m+ +el.dataset.d);render();break;
  case 'addex':push({type:'pick',for:'workout',multi:true,sel:[]});break;
  case 'picktog':{
+  if(pickUsed(pg).has(id)){toast('Deze oefening staat al in je training.');break}
   if(!pg.multi){pg.sel=[id];return pickDone(pg)}
   const k=pg.sel.indexOf(id);k<0?pg.sel.push(id):pg.sel.splice(k,1);
   $('#picklist').innerHTML=pickList(pg);const b=$('[data-a=pickdone]');if(b){b.disabled=!pg.sel.length;b.textContent='Voeg '+(pg.sel.length||'')+' toe'}break}
@@ -1260,6 +1266,7 @@ document.addEventListener('click',async ev=>{
  }
 });
 function pickDone(pg){
+ {const u=pickUsed(pg);pg.sel=[...new Set(pg.sel)].filter(i=>!u.has(i))}
  popPage();const nxt=st.stack[st.stack.length-1];
  if(pg.for==='workout'){for(const id of pg.sel)st.active.ex.push({id,sets:[newSet(),newSet(),newSet()]});saveActive()}
  else if(pg.for==='replace'&&pg.sel[0]){const E=st.active.ex,old=E[pg.idx],done=old.sets.filter(t=>t.done),n=Math.max(1,old.sets.length-done.length),nw={id:pg.sel[0],...(old.tr?{tr:old.tr}:{}),sets:Array.from({length:n},newSet)};
