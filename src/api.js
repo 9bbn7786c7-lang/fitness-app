@@ -6,7 +6,7 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const configured = !!(url && key);
 const sb = configured ? createClient(url, key) : null;
 
-const toProfile = r => r && ({ uid: r.id, handle: r.username, name: r.name || r.username, goal: r.goal || '', bio: r.bio || '' });
+const toProfile = r => r && ({ uid: r.id, handle: r.username, name: r.name || r.username, goal: r.goal || '', bio: r.bio || '', pub: !!r.is_public });
 const must = ({ data, error }) => { if (error) throw error; return data; };
 let me = null;
 
@@ -45,6 +45,11 @@ export async function createProfile(username, name) {
 export async function updateProfile(p) {
   return toProfile(must(await sb.from('profiles').update({ username: p.handle, name: p.name, goal: p.goal, bio: p.bio }).eq('id', me).select().single()));
 }
+/* openbaar account (migratie 004) */
+export async function setPublic(on) {
+  return toProfile(must(await sb.from('profiles').update({ is_public: !!on }).eq('id', me).select().single()));
+}
+export async function followerCount(u) { return must(await sb.rpc('follower_count', { u })); }
 export async function searchProfiles(q) {
   q = q.replace(/[%_,()"\\]/g, '').trim();
   if (q.length < 2) return [];
@@ -71,6 +76,8 @@ export async function loadFollows() {
   return must(await sb.from('follows').select('follower,followee').or(`follower.eq.${me},followee.eq.${me}`));
 }
 export async function follow(id) { must(await sb.from('follows').insert({ follower: me, followee: id })); }
+/* alleen jouw eigen volg-rij weghalen (ontvolgen of verzoek intrekken) */
+export async function unfollow(id) { must(await sb.from('follows').delete().eq('follower', me).eq('followee', id)); }
 export async function unfriend(id) {
   must(await sb.from('follows').delete().eq('follower', me).eq('followee', id));
   must(await sb.from('follows').delete().eq('follower', id).eq('followee', me));

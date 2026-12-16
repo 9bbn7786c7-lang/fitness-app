@@ -349,7 +349,7 @@ function animate(){
 }
 
 /* ---------- state ---------- */
-const st={mode:'loading',auth:'login',uid:null,rx:[],rxErr:false,ftab:'feed',copen:null,bm:'kg',items:new Map(),profiles:new Map(),follows:[],stats:new Map(),ok:{priv:false,prof:false},view:'home',stack:[],active:null,closed:null,lib:{q:'',m:'Alle'},hist:{m:0},fq:'',fres:[],email:''};
+const st={mode:'loading',fc:{},fanAll:false,auth:'login',uid:null,rx:[],rxErr:false,ftab:'feed',copen:null,bm:'kg',items:new Map(),profiles:new Map(),follows:[],stats:new Map(),ok:{priv:false,prof:false},view:'home',stack:[],active:null,closed:null,lib:{q:'',m:'Alle'},hist:{m:0},fq:'',fres:[],email:''};
 const items=t=>[...st.items.values()].filter(d=>d&&d.t===t);
 const settings=()=>({unit:'kg',rest:90,awake:'1',goal:3,...(st.items.get('settings')||{})});
 const U=()=>settings().unit;
@@ -935,7 +935,7 @@ const pname=u=>u===st.uid?'Jij':(st.profiles.get(u)?.name||'Iemand');
 function rxSeenKey(){return 'fj.rxseen.'+st.uid}
 function unseenRx(){let seen=0;try{seen=+localStorage.getItem(rxSeenKey())||0}catch(e){}return st.rx.filter(r=>r.owner===st.uid&&r.author!==st.uid&&Date.parse(r.created_at)>seen).length}
 function markRxSeen(){try{localStorage.setItem(rxSeenKey(),String(Date.now()))}catch(e){}}
-function feedItems(){const {mutual}=rel(),mine=buildStats(),out=[];for(const u of [st.uid,...mutual]){const s0=u===st.uid?mine:st.stats.get(u);for(const w of (s0?.last||[]))out.push({u,w})}return out.sort((a,b)=>b.w.d-a.w.d).slice(0,40)}
+function feedItems(){const {mutual,following}=rel(),mine=buildStats(),out=[];for(const u of [st.uid,...mutual,...following]){const s0=u===st.uid?mine:st.stats.get(u);for(const w of (s0?.last||[]))out.push({u,w})}return out.sort((a,b)=>b.w.d-a.w.d).slice(0,40)}
 function feedCard({u,w}){
  const p=st.profiles.get(u)||{uid:u,name:'?',handle:''},me=u===st.uid,key=u+'/'+w.id;
  const rx=w.id?rxFor(u,w.id):[],likes=rx.filter(r=>r.kind==='like'),cm=rx.filter(r=>r.kind==='comment'),liked=likes.some(r=>r.author===st.uid),open=st.copen===key;
@@ -955,9 +955,9 @@ function feedCard({u,w}){
  </article>`;
 }
 function vFeed(){
- const it=feedItems(),{mutual}=rel();
+ const it=feedItems(),{mutual,following}=rel();
  return `${st.rxErr?`<div class="card" style="border-color:var(--yel)"><p class="sm" style="margin:0"><b>Likes en reacties staan nog uit.</b> De beheerder moet de database nog bijwerken (migratie 002).</p></div>`:''}
- ${!mutual.length?`<div class="card"><p style="margin:0 0 10px">Hier zie je de trainingen van je vrienden. Geef een 💪 of laat een reactie achter.</p><button class="btn b" data-a="ftab" data-k="list">Vrienden zoeken</button></div>`:''}
+ ${!mutual.length&&!following.length?`<div class="card"><p style="margin:0 0 10px">Hier zie je de trainingen van je vrienden. Geef een 💪 of laat een reactie achter.</p><button class="btn b" data-a="ftab" data-k="list">Vrienden zoeken</button></div>`:''}
  ${it.length?it.map(feedCard).join(''):`<div class="empty">Nog geen trainingen in je feed.</div>`}`;
 }
 
@@ -1014,11 +1014,13 @@ async function shareWorkout(id){
 /* ---------- friends ---------- */
 const myList=()=>st.follows.filter(r=>r.follower===st.uid).map(r=>r.followee);
 const followers=()=>st.follows.filter(r=>r.followee===st.uid).map(r=>r.follower);
+/* mutual = vrienden (beide richtingen). Naar een openbaar account is een eenzijdige rij "volgen" (following),
+   naar een privé-account een verzoek (sent). Ben je zelf openbaar, dan zijn binnenkomende eenzijdige rijen volgers (fans), anders verzoeken (inc). */
 function rel(){
- const mine=myList();
- const fol=followers(),mutual=mine.filter(f=>fol.includes(f)),sent=mine.filter(f=>!fol.includes(f));
- const inc=fol.filter(f=>!mine.includes(f));
- return {mutual,sent,inc};
+ const mine=myList(),fol=followers(),mutual=mine.filter(f=>fol.includes(f)),out=mine.filter(f=>!fol.includes(f));
+ const following=out.filter(f=>st.profiles.get(f)?.pub),sent=out.filter(f=>!st.profiles.get(f)?.pub);
+ const in0=fol.filter(f=>!mine.includes(f)),pub=!!st.profiles.get(st.uid)?.pub;
+ return {mutual,sent,following,inc:pub?[]:in0,fans:pub?in0:[]};
 }
 const big3=s=>['squat','bench','dead'].reduce((a,k)=>a+(s?.prs?.[k]?.e||0),0);
 function vFriends(){
@@ -1031,7 +1033,7 @@ function vFriends(){
  return top('Vrienden',false)+tabs+vFriendList();
 }
 function vFriendList(){
- const me=myProfile(),{mutual,sent,inc}=rel(),q=st.fq.trim().toLowerCase().replace(/^@/,'');
+ const me=myProfile(),{mutual,sent,inc,following,fans}=rel(),q=st.fq.trim().toLowerCase().replace(/^@/,'');
  const res=q.length>=2?st.fres:[];
  const board=[st.uid,...mutual].map(u=>({u,p:st.profiles.get(u),s:st.stats.get(u)})).filter(x=>x.p);
  const byMonth=[...board].sort((a,b)=>(b.s?.month||0)-(a.s?.month||0)),byB3=[...board].sort((a,b)=>big3(b.s)-big3(a.s));
@@ -1039,32 +1041,39 @@ function vFriendList(){
  return `<div class="wrap"><div class="card" style="display:flex;gap:12px;align-items:center">${av(me)}<div style="flex:1"><b>Jouw gebruikersnaam</b><br><span class="mut">@${esc(me.handle)}</span></div><button class="btn sm" data-a="copyhandle">Kopieer</button></div>
  <label class="l" for="fq">Vrienden zoeken</label><input class="in" id="fq" type="search" data-in="fq" placeholder="Gebruikersnaam of naam" value="${esc(st.fq)}" autocapitalize="none">
  <div id="fres">${fRes(res,mutual,sent,inc,prow,q)}</div>
+ ${fans.length?`<div class="sec"><h2>Volgers (${fans.length})</h2></div><div class="card">${fans.map(u=>st.profiles.get(u)).filter(Boolean).slice(0,st.fanAll?9999:20).map(p=>prow(p,`<span style="display:flex;gap:6px;flex:none"><button class="btn sm" style="padding:0;width:40px" data-a="fdecline" data-id="${esc(p.uid)}" aria-label="Volger verwijderen">${ic('x')}</button><button class="btn b sm" data-a="fadd" data-id="${esc(p.uid)}">Volg terug</button></span>`)).join('')}${fans.length>20&&!st.fanAll?`<button class="btn full" style="margin:8px 0" data-a="fanall">Toon alles</button>`:''}</div><p class="xs mut" style="margin:6px 2px 0">Volg iemand terug om vrienden te worden: dan doen jullie samen mee aan de weekuitdaging.</p>`:''}
  ${inc.length?`<div class="sec"><h2>Verzoeken (${inc.length})</h2></div><div class="card">${inc.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>prow(p,`<span style="display:flex;gap:6px;flex:none"><button class="btn sm" style="padding:0;width:40px" data-a="fdecline" data-id="${esc(p.uid)}" aria-label="Weigeren">${ic('x')}</button><button class="btn p sm" style="padding:0;width:40px" data-a="fadd" data-id="${esc(p.uid)}" aria-label="Accepteren">${ic('check')}</button></span>`)).join('')}</div>`:''}
  <div class="sec"><h2>Vrienden</h2><span class="mut sm">${mutual.length}</span></div>
  ${mutual.length?`<div class="card">${mutual.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>{const s=st.stats.get(p.uid);return prow(p,`<span class="xs mut" style="flex:none;text-align:end;max-width:42%">${s?.month||0} deze maand<br>${s?.streak||0} wk streak</span>`)}).join('')}</div>`:`<div class="card empty">Nog geen vrienden. Zoek op gebruikersnaam en stuur een verzoek.</div>`}
- ${sent.length?`<div class="sec"><h3>Verstuurd</h3></div><div class="card">${sent.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>prow(p,`<button class="btn sm" data-a="fremove" data-id="${esc(p.uid)}">Intrekken</button>`)).join('')}</div>`:''}
+ ${following.length?`<div class="sec"><h2>Volgend</h2><span class="mut sm">${following.length}</span></div><div class="card">${following.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>prow(p,`<button class="btn sm" data-a="funfollow" data-id="${esc(p.uid)}">Ontvolgen</button>`)).join('')}</div>`:''}
+ ${sent.length?`<div class="sec"><h3>Verstuurd</h3></div><div class="card">${sent.map(u=>st.profiles.get(u)).filter(Boolean).map(p=>prow(p,`<button class="btn sm" data-a="funfollow" data-id="${esc(p.uid)}">Intrekken</button>`)).join('')}</div>`:''}
  <p class="xs mut" style="margin-top:20px">Deel je gebruikersnaam zodat vrienden je kunnen vinden. Jullie zien elkaars statistieken zodra jullie elkaar allebei hebben toegevoegd.</p></div>`;
 }
 function fRes(res,mutual,sent,inc,prow,q){
  if(q.length<2)return '';
  if(!res.length)return `<p class="mut sm">Niemand gevonden met “${esc(q)}”.</p>`;
- return `<div class="card">${res.map(p=>prow(p,mutual.includes(p.uid)?`<span class="badge">Vrienden</span>`:sent.includes(p.uid)?`<span class="xs mut">Verstuurd</span>`:`<button class="btn ${inc.includes(p.uid)?'p':'b'} sm" data-a="fadd" data-id="${esc(p.uid)}">${inc.includes(p.uid)?'Accepteer':'Toevoegen'}</button>`)).join('')}</div>`;
+ const fl=myList();
+ return `<div class="card">${res.map(p=>prow(p,mutual.includes(p.uid)?`<span class="badge">Vrienden</span>`:p.pub?(fl.includes(p.uid)?`<span class="badge">Volgend</span>`:`<button class="btn p sm" data-a="fadd" data-id="${esc(p.uid)}">Volgen</button>`):sent.includes(p.uid)?`<span class="xs mut">Verstuurd</span>`:`<button class="btn ${inc.includes(p.uid)?'p':'b'} sm" data-a="fadd" data-id="${esc(p.uid)}">${inc.includes(p.uid)?'Accepteer':'Toevoegen'}</button>`)).join('')}</div>`;
 }
 function vFriend(pg){
  const p=st.profiles.get(pg.id),s=st.stats.get(pg.id),mine=buildStats();
  if(!p)return top('Vriend')+`<div class="empty">Profiel niet gevonden.</div>`;
- const {mutual}=rel(),isF=mutual.includes(p.uid);
+ const {mutual,following}=rel(),isF=mutual.includes(p.uid),isFol=following.includes(p.uid);
+ if(p.pub&&st.fc[p.uid]===undefined){st.fc[p.uid]=null;api.followerCount(p.uid).then(n=>{st.fc[p.uid]=n;rerenderSoft()}).catch(()=>{})}
+ const fcTxt=p.pub&&st.fc[p.uid]!=null?`${st.fc[p.uid]} ${st.fc[p.uid]===1?'volger':'volgers'}`:'';
  const nm=(id,o)=>o?.n||ex(id).n;
  const common=Object.keys(s?.prs||{}).filter(k=>mine.prs[k]&&ex(k).k==='wr'&&s.prs[k].w&&mine.prs[k].w);
  const wk=s?.weeks||[],mx=Math.max(1,...wk);
  return top('@'+p.handle)+`<div class="wrap"><div class="card" style="display:flex;gap:14px;align-items:center">${av(p)}<div><h2>${esc(p.name)}</h2><span class="sm mut">${esc(p.goal||'')}${p.bio?` · <span translate="no">${esc(p.bio)}</span>`:''}</span></div></div>
- ${!isF?`<div class="card"><p style="margin:0 0 10px">Jullie zijn nog geen vrienden.</p><button class="btn b" data-a="fadd" data-id="${esc(p.uid)}">${myList().includes(p.uid)?'Verzoek verstuurd':'Vriendschapsverzoek sturen'}</button></div>`:''}
+ ${p.pub?`<p class="sm mut" style="margin:-4px 2px 12px">🌍 Openbaar account${fcTxt?' · '+fcTxt:''}</p>`:''}
+ ${!isF&&p.pub&&!isFol?`<div class="card"><p style="margin:0 0 10px">Volg ${esc(p.name)} om de trainingen, records en statistieken te zien. Je hoeft niet te wachten op een bevestiging.</p><button class="btn p" data-a="fadd" data-id="${esc(p.uid)}">Volgen</button></div>`:''}
+ ${!isF&&!p.pub?`<div class="card"><p style="margin:0 0 10px">Jullie zijn nog geen vrienden.</p><button class="btn b" data-a="fadd" data-id="${esc(p.uid)}">${myList().includes(p.uid)?'Verzoek verstuurd':'Vriendschapsverzoek sturen'}</button></div>`:''}
  ${s?`<div class="tiles"><div class="tile"><b>${s.total}</b><span>trainingen</span></div><div class="tile"><b>${s.streak}</b><span>weken streak</span></div><div class="tile"><b>${s.month}</b><span>deze maand</span></div></div>
  <div class="sec"><h2>Laatste 8 weken</h2></div><div class="card"><div class="weeks">${wk.map(c=>`<div><b class="xs">${c||''}</b><i class="${c?'':'z'}" style="height:${c?Math.max(8,80*c/mx):3}%;background:var(--blue)"></i></div>`).join('')}</div></div>
  ${common.length?`<div class="sec"><h2>Jij vs ${esc(p.name)}</h2></div><div class="card"><table class="cmp"><thead><tr><th>Oefening</th><th>Jij</th><th>${esc(p.name)}</th></tr></thead><tbody>${common.map(k=>{const a=mine.prs[k].w,b=s.prs[k].w;return `<tr><td>${esc(nm(k,s.prs[k]))}</td><td class="${a>b?'win':''}">${wfmt(a)}</td><td class="${b>a?'win':''}">${wfmt(b)}</td></tr>`}).join('')}</tbody></table></div>`:''}
  <div class="sec"><h2>Records</h2></div><div class="card">${Object.entries(s.prs||{}).length?Object.entries(s.prs).sort((a,b)=>(b[1].e||0)-(a[1].e||0)).map(([k,o])=>{const kd=ex(k).k;return `<div class="row sm" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(nm(k,o))}</span><b style="text-align:end">${kd==='wr'?wfmt(o.w)+' × '+(o.r||0):kd==='r'?(o.R||0)+' reps':kd==='t'?dur(o.s||0):(o.d||0)+' km'}</b></div>`}).join(''):'<p class="mut">Nog geen records.</p>'}</div>
  <div class="sec"><h2>Recente trainingen</h2></div>${(s.last||[]).map(w=>`<button class="card" style="display:block;width:100%;text-align:start;color:inherit" ${w.id?`data-a="fwopen" data-u="${esc(p.uid)}" data-w="${esc(w.id)}"`:''}><div class="row"><h3>${esc(w.n)}</h3>${w.id?`<span style="flex:none;color:var(--mut)">${ic('chev','style="width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2"')}</span>`:''}</div><span class="sm mut">${fmtD(w.d)} · ${dur(w.dur)} · ${volfmt(w.vol)} ${U()} · ${w.sets} sets</span><p class="sm" style="margin:6px 0 0">${(w.ex||[]).map(x=>`${+x[1]}× ${esc(x[2]||ex(x[0]).n)}`).join('<br>')}</p>${w.id?'<p class="xs" style="margin:8px 0 0;color:var(--blue);font-weight:700">Bekijk sets</p>':''}</button>`).join('')||'<p class="mut">Nog geen trainingen.</p>'}`:`<div class="empty card">${isF?esc(p.name)+' heeft nog geen trainingen gelogd.':'Statistieken zijn zichtbaar zodra jullie vrienden zijn.'}</div>`}
- ${isF||myList().includes(p.uid)?`<button class="btn d full" style="margin-top:20px" data-a="fremove" data-id="${esc(p.uid)}">${isF?'Vriend verwijderen':'Verzoek intrekken'}</button>`:''}</div>`;
+ ${isF?`<button class="btn d full" style="margin-top:20px" data-a="fremove" data-id="${esc(p.uid)}">Vriend verwijderen</button>`:myList().includes(p.uid)?`<button class="btn d full" style="margin-top:20px" data-a="funfollow" data-id="${esc(p.uid)}">${isFol?'Ontvolgen':'Verzoek intrekken'}</button>`:''}</div>`;
 }
 
 /* ---------- profile ---------- */
@@ -1083,6 +1092,7 @@ function vMe(){
  <div class="sec"><h2>Mijn materiaal</h2><button class="btn sm" data-a="eqedit">Aanpassen</button></div><div class="card"><p style="margin:0">${esc(eqSummary())}</p>${filtering()?`<p class="sm mut" style="margin:6px 0 0">${allEx().filter(avail).length} oefeningen beschikbaar. Iets bijgekocht? Tik op Aanpassen.</p>`:''}</div>
  <div class="sec"><h2>Tools</h2></div><div class="grid2"><button class="btn" data-a="tool1rm">${ic('calc')} 1RM-calculator</button><button class="btn" data-a="toolplate">Schijven&shy;calculator</button></div>
  <div class="sec"><h2>Instellingen</h2></div><div class="card">
+ ${st.mode==='cloud'&&p.uid===st.uid?`<div class="row" style="justify-content:space-between;margin-bottom:14px"><div><b>Openbaar account</b><br><span class="sm mut">${p.pub?`Iedereen kan je volgen · ${rel().fans.length} ${rel().fans.length===1?'volger':'volgers'}`:'Alleen vrienden zien je trainingen'}</span></div><button class="sw ${p.pub?'on':''}" style="flex:none" data-a="pubtog" role="switch" aria-checked="${!!p.pub}" aria-label="Openbaar account aan of uit"><i></i></button></div>`:''}
  <div class="row" style="justify-content:space-between"><div><b>Rusttimer</b><br><span class="sm mut">${restOn()?'Start automatisch na elke set':'Staat uit'}</span></div><button class="sw ${restOn()?'on':''}" style="flex:none" data-a="resttog" role="switch" aria-checked="${restOn()}" aria-label="Rusttimer aan of uit"><i></i></button></div>
  ${restOn()?`<label class="l" for="s-r">Rusttijd</label><select class="in" id="s-r" data-set="rest">${[30,45,60,75,90,120,150,180,240,300].map(v=>`<option value="${v}" ${+set.rest===v?'selected':''}>${dur(v)}</option>`).join('')}</select>`:''}
  <label class="l" for="s-l">Taal · Language</label><select class="in" id="s-l" data-set="lang" translate="no"><option value="en" ${getLang()==='en'?'selected':''}>English</option><option value="nl" ${getLang()==='nl'?'selected':''}>Nederlands</option></select>
@@ -1256,7 +1266,10 @@ document.addEventListener('click',async ev=>{
  case 'copyhandle':try{await navigator.clipboard.writeText('@'+myProfile().handle);toast('Gekopieerd')}catch(e){toast('@'+myProfile().handle)}break;
  case 'fopen':push({type:'friend',id});break;
  case 'fwopen':{const u=el.dataset.u,w=el.dataset.w;if(u===st.uid&&st.items.has(w))push({type:'wdetail',id:w});else push({type:'fwork',u,wid:w});break}
- case 'fadd':{if(myList().includes(id))return;el.disabled=true;try{await api.follow(id);st.follows.push({follower:st.uid,followee:id});toast(followers().includes(id)?'Jullie zijn nu vrienden':'Verzoek verstuurd');await refreshFriends();render()}catch(e){el.disabled=false;fail(e)}break}
+ case 'fanall':st.fanAll=true;render();break;
+ case 'funfollow':{try{await api.unfollow(id);st.follows=st.follows.filter(r=>!(r.follower===st.uid&&r.followee===id));if(!followers().includes(id))st.stats.delete(id);render()}catch(e){fail(e)}break}
+ case 'pubtog':{const me=st.profiles.get(st.uid);if(!me)break;const on=!me.pub;const go=async()=>{try{const p=await api.setPublic(on);st.profiles.set(st.uid,{...me,...p});cacheNow();await refreshFriends();render();toast(on?'Je account is nu openbaar':'Je account is nu privé')}catch(e){console.warn(e);toast(/is_public|column|schema/i.test(String(e?.message||e))?'De beheerder moet de database nog bijwerken (migratie 004).':'Opslaan mislukt, probeer opnieuw.')}};if(on)confirmBox('Openbaar account?','Iedereen kan je dan volgen zonder dat je moet accepteren. Volgers zien je trainingen, records en statistieken en kunnen reageren. Openstaande vriendschapsverzoeken worden volgers.','Openbaar maken',go,false);else confirmBox('Weer privé?','Je volgers zien je trainingen dan niet meer, tot je hun verzoek accepteert. Je vrienden blijven je vrienden.','Privé maken',go,false);break}
+ case 'fadd':{if(myList().includes(id))return;el.disabled=true;try{await api.follow(id);st.follows.push({follower:st.uid,followee:id});const pp=st.profiles.get(id);toast(followers().includes(id)?'Jullie zijn nu vrienden':pp?.pub?'Je volgt nu '+pp.name:'Verzoek verstuurd');await refreshFriends();render()}catch(e){el.disabled=false;fail(e)}break}
  case 'fdecline':case 'fremove':{const go=async()=>{try{await api.unfriend(id);st.follows=st.follows.filter(r=>!(r.follower===id&&r.followee===st.uid)&&!(r.follower===st.uid&&r.followee===id));st.stats.delete(id);render()}catch(e){fail(e)}};if(a==='fdecline')go();else confirmBox('Verwijderen?','Jullie zien elkaars statistieken dan niet meer.','Verwijder',go);break}
  case 'install':if(installEvt){installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;render()}break;
  case 'iosinstall':modal(`<h2>Op je beginscherm zetten</h2><ol class="steps"><li>Open deze pagina in Safari.</li><li>Tik onderaan op het Deel-icoon.</li><li>Scrol en kies “Zet op beginscherm”.</li><li>Tik op “Voeg toe”. Fit Journey opent nu schermvullend als app.</li></ol><button class="btn full" data-a="mclose">Begrepen</button>`);break;
@@ -1354,11 +1367,11 @@ async function refreshFriends(){
   st.follows=await api.loadFollows();
   const ids=[...new Set(st.follows.flatMap(r=>[r.follower,r.followee]))].filter(x=>x!==st.uid&&!st.profiles.has(x));
   for(const p of await api.getProfiles(ids))st.profiles.set(p.uid,p);
-  const {mutual}=rel();
-  for(const r of await api.getStats([st.uid,...mutual]))st.stats.set(r.user_id,r.data);
+  const {mutual,following}=rel();
+  for(const r of await api.getStats([st.uid,...mutual,...following]))st.stats.set(r.user_id,r.data);
  }catch(e){console.error(e)}
  try{
-  const {mutual}=rel();st.rx=await api.getReactions([st.uid,...mutual],new Date(Date.now()-60*DAY).toISOString());st.rxErr=false;
+  const {mutual,following}=rel();st.rx=await api.getReactions([st.uid,...mutual,...following],new Date(Date.now()-60*DAY).toISOString());st.rxErr=false;
   const miss=[...new Set(st.rx.map(r=>r.author))].filter(x=>x!==st.uid&&!st.profiles.has(x));
   if(miss.length)for(const p of await api.getProfiles(miss))st.profiles.set(p.uid,p);
  }catch(e){st.rxErr=true;console.warn('reacties',e)}
@@ -1383,7 +1396,7 @@ async function loadAll(uid){
   st.ok={priv:true,prof:true};restoreUI();render();
   await refreshFriends();rerenderSoft();
   try{api.subscribeReactions(async r=>{if(!r||r.author===st.uid)return;await refreshFriends();toast(pname(r.author)+(r.kind==='like'?' gaf je training een 💪':' reageerde: '+String(r.body).slice(0,60)),4000);rerenderSoft()})}catch(e){}
-  api.subscribeFollows(async()=>{const before=rel().inc.length;await refreshFriends();if(rel().inc.length>before)toast('Nieuw vriendschapsverzoek');rerenderSoft()});
+  api.subscribeFollows(async()=>{const b=rel(),bi=b.inc.length,bf=b.fans.length;await refreshFriends();const r=rel();if(r.inc.length>bi)toast('Nieuw vriendschapsverzoek');else if(r.fans.length>bf)toast('Nieuwe volger');rerenderSoft()});
   pushStats();
   setTimeout(offerGuestMerge,1200);
  }catch(e){console.error(e);$('#main').innerHTML=`<div class="wrap" style="padding-top:30vh;text-align:center"><h1>Fit Journey</h1><p class="mut">Je gegevens konden niet geladen worden. Controleer je internetverbinding.</p><button class="btn" onclick="location.reload()">Opnieuw proberen</button></div>`;loadedFor=null}
